@@ -12,15 +12,16 @@ public class Subscription implements Renewable {
     private String category;
     private BillingCycle cycle;
     private LocalDate nextDueDate;
+    private boolean paid;
 
     public Subscription(String username, String name, double price, String category,
                         BillingCycle cycle, LocalDate nextDueDate) throws InvalidAmountException {
-        this(UUID.randomUUID().toString(), username, name, price, category, cycle, nextDueDate);
+        this(UUID.randomUUID().toString(), username, name, price, category, cycle, nextDueDate, false);
     }
 
-    // Used by the public constructor and by fromFileString, so a loaded subscription keeps its id.
+    // Used by the public constructor and by fromFileString, so a loaded subscription keeps its id and paid state.
     private Subscription(String id, String username, String name, double price, String category,
-                         BillingCycle cycle, LocalDate nextDueDate) throws InvalidAmountException {
+                         BillingCycle cycle, LocalDate nextDueDate, boolean paid) throws InvalidAmountException {
         checkText(id, "Id");
         checkText(username, "Username");
         checkText(name, "Name");
@@ -35,6 +36,7 @@ public class Subscription implements Renewable {
         this.category = category;
         this.cycle = cycle;
         this.nextDueDate = nextDueDate;
+        this.paid = paid;
     }
 
     private static void checkText(String value, String label) {
@@ -111,6 +113,18 @@ public class Subscription implements Renewable {
         this.nextDueDate = nextDueDate;
     }
 
+    public boolean isPaid() {
+        return paid;
+    }
+
+    public void markPaid() {
+        paid = true;
+    }
+
+    public void clearPaid() {
+        paid = false;
+    }
+
     // weekly x 52, monthly x 12, yearly x 1
     public double getYearlyCost() {
         return price * cycle.getTimesPerYear();
@@ -147,7 +161,7 @@ public class Subscription implements Renewable {
 
     public String toFileString() {
         return id + SEPARATOR + username + SEPARATOR + name + SEPARATOR + price + SEPARATOR
-                + category + SEPARATOR + cycle + SEPARATOR + nextDueDate;
+                + category + SEPARATOR + cycle + SEPARATOR + nextDueDate + SEPARATOR + paid;
     }
 
     public static Subscription fromFileString(String line) {
@@ -155,12 +169,19 @@ public class Subscription implements Renewable {
             throw new IllegalArgumentException("Subscription line is missing.");
         }
         String[] p = line.split("\\|", -1);
-        if (p.length != 7) {
+        if (p.length != 7 && p.length != 8) {
             throw new IllegalArgumentException("Bad subscription line: " + line);
         }
         try {
+            boolean paid = false;
+            if (p.length == 8) {
+                if (!"true".equalsIgnoreCase(p[7]) && !"false".equalsIgnoreCase(p[7])) {
+                    throw new IllegalArgumentException("Bad subscription line: " + line);
+                }
+                paid = Boolean.parseBoolean(p[7]);
+            }
             return new Subscription(p[0], p[1], p[2], Double.parseDouble(p[3]), p[4],
-                    BillingCycle.valueOf(p[5]), LocalDate.parse(p[6]));
+                    BillingCycle.valueOf(p[5]), LocalDate.parse(p[6]), paid);
         } catch (InvalidAmountException | DateTimeParseException e) {
             throw new IllegalArgumentException("Bad subscription line: " + line, e);
         }

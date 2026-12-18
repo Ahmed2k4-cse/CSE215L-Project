@@ -48,6 +48,14 @@ public class SubscriptionScreen extends Screen {
     // The subscriptions shown in the table, in the same order as its rows
     private List<Subscription> rows = new ArrayList<>();
     private boolean loading = false;
+    private final JPanel formPanel = new JPanel(new BorderLayout(0, 6));
+    private final JButton openButton = new JButton("Add subscription");
+    private final JButton addButton = new JButton("Add");
+    private final JButton updateButton = new JButton("Update");
+    private final JButton deleteButton = new JButton("Delete");
+    private final JButton payButton = new JButton("Mark as paid");
+    private final JButton cancelButton = new JButton("Cancel");
+    private boolean editing = false;
 
     // onDataChanged is called after every change so the program can save (it may be null)
     public SubscriptionScreen(String username, SubscriptionManager subscriptions,
@@ -100,40 +108,42 @@ public class SubscriptionScreen extends Screen {
         form.add(cycleBox);
         form.add(dueField);
 
-        JButton addButton = new JButton("Add");
+        openButton.addActionListener(e -> onNew());
         addButton.addActionListener(e -> onAdd());
-        JButton updateButton = new JButton("Update selected");
         updateButton.addActionListener(e -> onUpdate());
-        JButton deleteButton = new JButton("Delete selected");
         deleteButton.addActionListener(e -> onDelete());
-        JButton payButton = new JButton("Mark as paid");
         payButton.addActionListener(e -> onPay());
-        JButton clearButton = new JButton("Clear form");
-        clearButton.addActionListener(e -> onClear());
-
+        cancelButton.addActionListener(e -> closeForm());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
         buttons.add(addButton);
         buttons.add(updateButton);
         buttons.add(deleteButton);
         buttons.add(payButton);
-        buttons.add(clearButton);
+        buttons.add(cancelButton);
+        formPanel.add(form, BorderLayout.CENTER);
+        formPanel.add(buttons, BorderLayout.SOUTH);
+        formPanel.setVisible(false);
 
+        JPanel openRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        openRow.add(openButton);
         JPanel bottom = new JPanel(new BorderLayout(0, 6));
-        bottom.add(form, BorderLayout.CENTER);
-        bottom.add(buttons, BorderLayout.SOUTH);
+        bottom.add(openRow, BorderLayout.NORTH);
+        bottom.add(formPanel, BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
 
         refresh();
-        onClear();
+        closeForm();
     }
 
     // ---------- showing the data ----------
 
     @Override
     public void refresh() {
+        boolean datesAdvanced = false;
         loading = true;
         try {
             LocalDate today = LocalDate.now();
+            datesAdvanced = subscriptions.advancePaidSubscriptions(username, today);
             rows = new ArrayList<>(subscriptions.getByUser(username));
             rows.sort(Comparator.comparing(Subscription::getNextDueDate));
 
@@ -156,28 +166,40 @@ public class SubscriptionScreen extends Screen {
         } finally {
             loading = false;
         }
+        if (datesAdvanced && onDataChanged != null) {
+            onDataChanged.run();
+        }
     }
 
     private static String statusOf(Subscription s, LocalDate today) {
+        if (s.isPaid()) {
+            return "Paid";
+        }
         if (s.isOverdue(today)) {
             return "Overdue";
         }
         if (s.isDueSoon(today, SubscriptionManager.DUE_SOON_DAYS)) {
             return "Due soon";
         }
-        return "";
+        return "Due";
     }
 
     private void fillFormFromSelection() {
         Subscription s = selected();
         if (s == null) {
+            if (editing) {
+                closeForm();
+            }
             return;
         }
+        boolean adding = formPanel.isVisible() && !editing;
         nameField.setText(s.getName());
         priceField.setText(String.valueOf(s.getPrice()));
         categoryBox.setValue(s.getCategory());
         cycleBox.setSelectedItem(s.getCycle());
         dueField.setText(s.getNextDueDate().toString());
+        editing = !adding;
+        showForm();
     }
 
     private Subscription selected() {
@@ -196,7 +218,7 @@ public class SubscriptionScreen extends Screen {
             subscriptions.add(s);
             rememberCustomCategory();
             changed();
-            onClear();
+            closeForm();
             showMessage("Added " + s.getName() + ".");
         } catch (InvalidAmountException | IllegalArgumentException e) {
             showError(e.getMessage());
@@ -220,6 +242,7 @@ public class SubscriptionScreen extends Screen {
             subscriptions.update(s);
             rememberCustomCategory();
             changed();
+            closeForm();
             showMessage("Updated " + s.getName() + ".");
         } catch (InvalidAmountException | IllegalArgumentException e) {
             showError(e.getMessage());
@@ -237,7 +260,7 @@ public class SubscriptionScreen extends Screen {
         }
         subscriptions.remove(s.getId());
         changed();
-        onClear();
+        closeForm();
     }
 
     void onPay() {
@@ -253,20 +276,54 @@ public class SubscriptionScreen extends Screen {
         try {
             Expense e = payments.markAsPaid(s, method);
             changed();
-            showMessage(String.format("Paid %.2f for %s. Next due date: %s.",
+            closeForm();
+            showMessage(String.format("Paid %.2f for %s. Billing date: %s.",
                     e.getAmount(), s.getName(), s.getNextDueDate()));
         } catch (InvalidAmountException | IllegalArgumentException e) {
             showError(e.getMessage());
         }
     }
 
-    void onClear() {
+    void onNew() {
+        editing = false;
         table.clearSelection();
+        resetFields();
+        showForm();
+    }
+
+    void onClear() {
+        closeForm();
+    }
+
+    void closeForm() {
+        editing = false;
+        table.clearSelection();
+        resetFields();
+        formPanel.setVisible(false);
+        openButton.setVisible(true);
+        revalidate();
+        repaint();
+    }
+
+    private void resetFields() {
         nameField.setText("");
         priceField.setText("");
         categoryBox.clear();
         cycleBox.setSelectedItem(BillingCycle.MONTHLY);
         dueField.setText(LocalDate.now().toString());
+    }
+
+    private void showForm() {
+        openButton.setVisible(false);
+        addButton.setVisible(!editing);
+        updateButton.setVisible(editing);
+        deleteButton.setVisible(editing);
+        Subscription selectedSubscription = selected();
+        payButton.setVisible(editing && selectedSubscription != null && !selectedSubscription.isPaid());
+        cancelButton.setVisible(true);
+        formPanel.setVisible(true);
+        revalidate();
+        repaint();
     }
 
     // ---------- helpers ----------
@@ -356,7 +413,9 @@ public class SubscriptionScreen extends Screen {
             Component c = super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, column);
             if (!isSelected) {
                 Object status = model.getValueAt(row, STATUS_COLUMN);
-                if ("Overdue".equals(status)) {
+                if ("Paid".equals(status)) {
+                    c.setForeground(new Color(0, 120, 0));
+                } else if ("Overdue".equals(status)) {
                     c.setForeground(new Color(190, 30, 30));
                 } else if ("Due soon".equals(status)) {
                     c.setForeground(new Color(200, 110, 0));

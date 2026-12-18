@@ -75,6 +75,7 @@ public class TransactionScreen extends Screen {
     private final JButton addSubmitButton = new JButton("Add");
     private final JButton updateButton = new JButton("Update");
     private final JButton deleteButton = new JButton("Delete");
+    private final JButton openButton = new JButton("Add transaction");
     private boolean editing = false;
 
     // onDataChanged is called after every change so the program can save (it may be null)
@@ -161,7 +162,6 @@ public class TransactionScreen extends Screen {
         form.add(detailBox);
         form.add(noteField);
 
-        JButton openButton = new JButton("Add transaction");
         openButton.addActionListener(e -> onNew());
         addSubmitButton.addActionListener(e -> onAdd());
         updateButton.addActionListener(e -> onEdit());
@@ -308,6 +308,7 @@ public class TransactionScreen extends Screen {
             }
             return;
         }
+        boolean adding = formPanel.isVisible() && !editing;
         loading = true;
         try {
             typeBox.setSelectedItem(t instanceof Income ? INCOME : EXPENSE);
@@ -320,7 +321,7 @@ public class TransactionScreen extends Screen {
         categoryBox.setValue(t.getCategory());
         detailBox.setValue(detailOf(t));
         noteField.setText(t.getNote() == null ? "" : t.getNote());
-        editing = true;
+        editing = !adding;
         showForm();
     }
 
@@ -394,12 +395,14 @@ public class TransactionScreen extends Screen {
         table.clearSelection();
         resetFields();
         formPanel.setVisible(false);
+        openButton.setVisible(true);
         revalidate();
         repaint();
     }
 
     // Shows the form: Add for a new entry, Update and Delete for a selected one
     private void showForm() {
+        openButton.setVisible(false);
         addSubmitButton.setVisible(!editing);
         updateButton.setVisible(editing);
         deleteButton.setVisible(editing);

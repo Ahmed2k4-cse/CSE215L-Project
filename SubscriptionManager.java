@@ -61,11 +61,28 @@ public class SubscriptionManager {
         return result;
     }
 
-    // Overdue and due within DUE_SOON_DAYS, soonest first.
+    // Advances bills that were paid early once their due date has passed.
+    public boolean advancePaidSubscriptions(String user, LocalDate today) {
+        if (today == null) {
+            throw new IllegalArgumentException("Today is required.");
+        }
+        boolean changed = false;
+        for (Subscription s : getByUser(user)) {
+            if (s.isPaid() && s.getNextDueDate().isBefore(today)) {
+                s.renew();
+                s.clearPaid();
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    // Overdue and due within DUE_SOON_DAYS, soonest first. Paid bills are excluded.
     public List<Subscription> getDueSoon(String user, LocalDate today) {
+        advancePaidSubscriptions(user, today);
         List<Subscription> result = new ArrayList<>();
         for (Subscription s : getByUser(user)) {
-            if (s.isOverdue(today) || s.isDueSoon(today, DUE_SOON_DAYS)) {
+            if (!s.isPaid() && (s.isOverdue(today) || s.isDueSoon(today, DUE_SOON_DAYS))) {
                 result.add(s);
             }
         }

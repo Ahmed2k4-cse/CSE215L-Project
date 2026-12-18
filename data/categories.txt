@@ -1,3 +1,5 @@
 INCOME|Safwan2k4|Miscellanious
 INCOME|Safwan2k4|Misc
 INCOME|Safwan2k4|Misc2
+EXPENSE|Safwan2k4|Random
+EXPENSE|Safwan2k4|PC parts
