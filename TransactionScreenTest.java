@@ -67,8 +67,16 @@ public class TransactionScreenTest {
         return (JComboBox<String>) field(o, name);
     }
 
+    static ChoiceField cf(Object o, String name) throws Exception {
+        return (ChoiceField) field(o, name);
+    }
+
     static boolean visible(Object o, String name) throws Exception {
         return ((javax.swing.JComponent) field(o, name)).isVisible();
+    }
+
+    static boolean filterCleared(Object o) throws Exception {
+        return !cf(o, "filterCategory").isCustom() && cf(o, "filterCategory").getValue().isEmpty();
     }
 
     static JTable table(Object o) throws Exception {
@@ -88,19 +96,18 @@ public class TransactionScreenTest {
         cb(s, "typeBox").setSelectedItem(type);
         tf(s, "amountField").setText(amount);
         tf(s, "dateField").setText(date);
-        cb(s, "categoryBox").setSelectedItem(cat);
-        cb(s, "detailBox").setSelectedItem(detail);
+        cf(s, "categoryBox").setValue(cat);
+        cf(s, "detailBox").setValue(detail);
         tf(s, "noteField").setText(note);
     }
 
-    static void filter(TestScreen s, String cat, String from, String to, String min, String max,
-                       String text) throws Exception {
-        cb(s, "filterCategory").setSelectedItem(cat);
+    static void filter(TestScreen s, String cat, String from, String to, String min, String max)
+            throws Exception {
+        cf(s, "filterCategory").setValue(cat);
         tf(s, "fromField").setText(from);
         tf(s, "toField").setText(to);
         tf(s, "minField").setText(min);
         tf(s, "maxField").setText(max);
-        tf(s, "textField").setText(text);
         s.onFilter();
     }
 
@@ -113,6 +120,7 @@ public class TransactionScreenTest {
         String today = LocalDate.now().toString();
 
         check("starts empty for a new user", rowCount(s) == 0);
+        check("Clear filter button hidden at the start", !visible(s, "clearFilterButton"));
         check("form is hidden at the start", !visible(s, "formPanel"));
         check("date boxes are calendar pickers, not typed", !tf(s, "dateField").isEditable()
                 && !tf(s, "fromField").isEditable() && !tf(s, "toField").isEditable());
@@ -160,19 +168,14 @@ public class TransactionScreenTest {
 
         // ----- type follows category list -----
         cb(s, "typeBox").setSelectedItem("Income");
-        boolean hasSalary = false, hasFoodInc = false;
-        JComboBox<String> catBox = cb(s, "categoryBox");
-        for (int i = 0; i < catBox.getItemCount(); i++) {
-            hasSalary |= catBox.getItemAt(i).equals("Salary");
-            hasFoodInc |= catBox.getItemAt(i).equals("Food");
-        }
-        check("income type lists income categories", hasSalary && !hasFoodInc);
+        ChoiceField catBox = cf(s, "categoryBox");
+        check("income type lists income categories", catBox.getOptions().contains("Salary")
+                && !catBox.getOptions().contains("Food"));
+        check("source list for income", cf(s, "detailBox").getOptions().contains("Employer")
+                && !cf(s, "detailBox").getOptions().contains("Card"));
         cb(s, "typeBox").setSelectedItem("Expense");
-        boolean hasFood = false;
-        for (int i = 0; i < catBox.getItemCount(); i++) {
-            hasFood |= catBox.getItemAt(i).equals("Food");
-        }
-        check("expense type lists expense categories", hasFood);
+        check("expense type lists expense categories", catBox.getOptions().contains("Food"));
+        check("payment list for expense", cf(s, "detailBox").getOptions().contains("Card"));
 
         // ----- this month's line -----
         YearMonth now = YearMonth.now();
@@ -218,10 +221,10 @@ public class TransactionScreenTest {
             }
         }
         cb(s, "typeBox").setSelectedItem("Income");
-        cb(s, "categoryBox").setSelectedItem("Other");
+        cf(s, "categoryBox").setValue("Gift");
         s.onEdit();
         rent = tm.findById(rentId);
-        check("update can change the type", rent instanceof Income && rent.getCategory().equals("Other"));
+        check("update can change the type", rent instanceof Income && rent.getCategory().equals("Gift"));
         // bad update leaves entry alone
         for (int i = 0; i < rowCount(s); i++) {
             if (cell(s, i, 5).equals("rent")) {
@@ -254,63 +257,91 @@ public class TransactionScreenTest {
 
         // ----- filters (entries now: income 2000 Jan5 Salary; food 240.5 Feb10; bus 60 Feb10; gift 100 today; food 30 today) -----
         int all = rowCount(s);
-        filter(s, "food", "", "", "", "", "");
+        filter(s, "food", "", "", "", "");
         check("filter by category (ignores case)", rowCount(s) == 2);
-        filter(s, "", "2026-02-01", "2026-02-28", "", "", "");
+        filter(s, "", "2026-02-01", "2026-02-28", "", "");
         check("filter by date range", rowCount(s) == 2);
-        filter(s, "", "", "", "50", "300", "");
+        filter(s, "", "", "", "50", "300");
         check("filter by amount range", rowCount(s) == 2 && cell(s, 0, 3).equals("60.00") || cell(s, 1, 3).equals("60.00"));
-        filter(s, "", "", "", "", "", "GROCER");
-        check("filter by text ignores case", rowCount(s) == 1 && cell(s, 0, 5).equals("groceries"));
-        filter(s, "Food", "2026-02-01", "2026-02-28", "100", "", "groc");
+        filter(s, "Food", "2026-02-01", "2026-02-28", "100", "");
         check("several fields combine", rowCount(s) == 1 && cell(s, 0, 3).equals("240.50"));
-        filter(s, "Food", "", "", "500", "", "");
+        filter(s, "Food", "", "", "500", "");
         check("combined filter with no match -> empty", rowCount(s) == 0);
-        filter(s, "", "2026-02-01", "", "", "", "");
+        filter(s, "", "2026-02-01", "", "", "");
         check("only a start date works", rowCount(s) >= 4);
         s.errors.clear();
-        filter(s, "", "2026-03-01", "2026-02-01", "", "", "");
+        filter(s, "", "2026-03-01", "2026-02-01", "", "");
         check("start after end -> error", s.lastError().contains("start date is after"));
-        filter(s, "", "", "", "500", "100", "");
+        filter(s, "", "", "", "500", "100");
         check("min above max -> error", s.lastError().contains("minimum amount is above"));
-        filter(s, "", "xx", "", "", "", "");
+        filter(s, "", "xx", "", "", "");
         check("bad filter date -> error", s.errors.size() == 3 && s.lastError().contains("start date"));
-        filter(s, "", "", "", "abc", "", "");
+        tf(s, "minField").setText("abc");
+        check("number field ignores letters", tf(s, "minField").getText().isEmpty());
+        tf(s, "minField").setText("-5");
+        check("number field ignores a minus sign", tf(s, "minField").getText().isEmpty());
+        tf(s, "minField").setText("1.2.3");
+        check("number field allows only one dot", tf(s, "minField").getText().isEmpty());
+        tf(s, "minField").setText("12.5");
+        check("number field accepts a decimal number", tf(s, "minField").getText().equals("12.5"));
+        filter(s, "", "", "", ".", "");
         check("bad filter number -> error", s.errors.size() == 4 && s.lastError().contains("minimum amount"));
         check("failed filter keeps the last good one", ((javax.swing.JLabel) field(s, "countLabel")).getText().contains("filtered"));
+        check("Clear filter button shows while filtered", visible(s, "clearFilterButton"));
         s.onClearFilter();
+        check("Clear filter button hides when not filtered", !visible(s, "clearFilterButton"));
         check("clear filter shows all", rowCount(s) == all
                 && !((javax.swing.JLabel) field(s, "countLabel")).getText().contains("filtered"));
         // filter stays on after a change
-        filter(s, "Gift", "", "", "", "", "");
+        filter(s, "Gift", "", "", "", "");
         fill(s, "Income", "5", today, "Gift", "Cash", "");
         s.onAdd();
         check("filter stays applied after add", rowCount(s) == 2);
         s.onClearFilter();
 
-        // ----- categories -----
+        // ----- Custom... categories and details -----
         s.errors.clear();
         cb(s, "typeBox").setSelectedItem("Expense");
-        tf(s, "myCategoryField").setText("Pets");
-        int sv = saves;
-        s.onAddCategory();
-        check("add own category", cm.getCategories("alice", true).contains("Pets") && saves == sv + 1);
-        check("new category shows in the form list", ((JComboBox<String>) cb(s, "categoryBox")).getItemCount()
-                == cm.getCategories("alice", true).size());
-        tf(s, "myCategoryField").setText("pets");
-        s.onAddCategory();
-        check("duplicate category rejected", s.lastError().contains("already exists"));
-        tf(s, "myCategoryField").setText("");
-        s.onAddCategory();
-        check("empty category name rejected", s.errors.size() == 2);
-        tf(s, "myCategoryField").setText("Food");
-        s.onRemoveCategory();
-        check("default category cannot be removed", s.lastError().contains("Default categories cannot be removed"));
-        tf(s, "myCategoryField").setText("Pets");
-        s.onRemoveCategory();
-        check("own category removed", !cm.getCategories("alice", true).contains("Pets"));
-        check("category is per type", !cm.getCategories("alice", false).contains("Pets"));
-        check("other user unaffected", !cm.getCategories("bob", true).contains("Pets"));
+        check("category list cannot be typed in", !cf(s, "categoryBox").isCustom());
+        fill(s, "Expense", "12", today, "Pets", "Mobile wallet", "vet");
+        check("unknown category and payment open the typeable field",
+                cf(s, "categoryBox").isCustom() && cf(s, "detailBox").isCustom());
+        s.onAdd();
+        Transaction pets = tm.searchByText("alice", "vet").get(0);
+        check("custom category and payment are saved as typed", s.errors.isEmpty()
+                && pets.getCategory().equals("Pets") && pets instanceof Expense
+                && ((Expense) pets).getPaymentMethod().equals("Mobile wallet"));
+        check("form back to the lists after add", !cf(s, "categoryBox").isCustom() && !cf(s, "detailBox").isCustom());
+        check("custom category joins the expense list", cm.getCategories("alice", true).contains("Pets")
+                && !cm.getCategories("alice", false).contains("Pets") && cf(s, "categoryBox").getOptions().contains("Pets"));
+        check("custom payment method joins the list", cf(s, "detailBox").getOptions().contains("Mobile wallet"));
+        check("custom category is per user", !cm.getCategories("bob", true).contains("Pets"));
+        fill(s, "Expense", "5", today, "Food", "Cash", "");
+        cf(s, "categoryBox").setValue("Hobby");
+        cb(s, "typeBox").setSelectedItem("Income");
+        check("typed custom category stays when the type changes", cf(s, "categoryBox").isCustom()
+                && cf(s, "categoryBox").getValue().equals("Hobby"));
+        s.onNew();
+        check("Add transaction clears a typed custom field", !cf(s, "categoryBox").isCustom()
+                && cf(s, "categoryBox").getValue().isEmpty());
+        s.closeForm();
+        // selecting a row with a custom value shows it typeable
+        for (int i = 0; i < rowCount(s); i++) {
+            if (cell(s, i, 5).equals("vet")) {
+                table(s).setRowSelectionInterval(i, i);
+            }
+        }
+        check("selecting a custom entry shows its typed values", cf(s, "categoryBox").isCustom()
+                && cf(s, "categoryBox").getValue().equals("Pets") && cf(s, "detailBox").getValue().equals("Mobile wallet"));
+        s.closeForm();
+        // filter dropdown works with Custom... too
+        filter(s, "pets", "", "", "", "");
+        check("filter by a saved custom category", rowCount(s) == 1);
+        cf(s, "filterCategory").setValue("zzz-not-a-category");
+        check("filter category has no custom field", !cf(s, "filterCategory").isCustom()
+                && cf(s, "filterCategory").getValue().isEmpty());
+        s.onClearFilter();
+        check("filter category is cleared", filterCleared(s));
 
         // ----- user separation, null callback, refresh -----
         TestScreen b = new TestScreen("bob", tm, cm, null);

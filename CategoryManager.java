@@ -9,9 +9,9 @@ public class CategoryManager {
     private Map<String, List<String>> personalExpense;
 
     private final List<String> defaultIncome = Arrays.asList(
-            "Salary", "Business", "Investment", "Gift", "Other");
+            "Salary", "Business", "Investment", "Gift");
     private final List<String> defaultExpense = Arrays.asList(
-            "Food", "Transport", "Shopping", "Bills", "Education", "Health", "Entertainment", "Other");
+            "Food", "Transport", "Shopping", "Bills", "Education", "Health", "Entertainment");
 
     public CategoryManager() {
         personalIncome = new HashMap<>();

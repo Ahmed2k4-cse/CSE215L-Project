@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -35,7 +34,7 @@ public class BudgetScreen extends Screen {
 
     private final DefaultTableModel model;
     private final JTable table;
-    private final JComboBox<String> categoryBox = new JComboBox<>();
+    private final ChoiceField categoryBox = new ChoiceField();
     private final JTextField limitField = new JTextField();
     private final JLabel monthLabel = new JLabel(" ");
 
@@ -81,7 +80,6 @@ public class BudgetScreen extends Screen {
         JPanel form = new JPanel(new GridLayout(2, 2, 8, 4));
         form.add(new JLabel("Category"));
         form.add(new JLabel("Monthly limit"));
-        categoryBox.setEditable(true);
         form.add(categoryBox);
         form.add(limitField);
 
@@ -133,13 +131,8 @@ public class BudgetScreen extends Screen {
             monthLabel.setText("Spending for " + month + "  (warning at "
                     + (int) budgets.getWarningPercent() + "%)");
 
-            // The category list follows the expense categories, keeping what is typed
-            Object typed = categoryBox.getEditor().getItem();
-            categoryBox.removeAllItems();
-            for (String c : categories.getCategories(username, true)) {
-                categoryBox.addItem(c);
-            }
-            categoryBox.setSelectedItem(typed == null ? "" : typed);
+            // The category list follows the expense categories, keeping what is chosen or typed
+            categoryBox.setOptions(categories.getCategories(username, true));
         } finally {
             loading = false;
         }
@@ -176,7 +169,7 @@ public class BudgetScreen extends Screen {
         if (b == null) {
             return;
         }
-        categoryBox.setSelectedItem(b.getCategory());
+        categoryBox.setValue(b.getCategory());
         limitField.setText(String.valueOf(b.getLimit()));
     }
 
@@ -192,10 +185,9 @@ public class BudgetScreen extends Screen {
 
     // Adds a new budget, or changes the limit when this category already has one
     void onSet() {
-        Object cat = categoryBox.getEditor().getItem();
-        String category = cat == null ? "" : cat.toString().trim();
+        String category = categoryBox.getValue();
         if (category.isEmpty()) {
-            showError("Choose or type a category.");
+            showError("Choose a category, or pick Custom... and type one.");
             return;
         }
         double limit;
@@ -208,6 +200,9 @@ public class BudgetScreen extends Screen {
         try {
             boolean existed = hasBudget(category);
             budgets.setBudget(username, category, limit);
+            if (categoryBox.isCustom()) {
+                categories.addCategory(username, category, true);   // joins the list of categories
+            }
             changed();
             onClear();
             showMessage((existed ? "Updated the budget for " : "Set a budget for ") + category + ".");
@@ -232,7 +227,7 @@ public class BudgetScreen extends Screen {
 
     void onClear() {
         table.clearSelection();
-        categoryBox.setSelectedItem("");
+        categoryBox.clear();
         limitField.setText("");
     }
 

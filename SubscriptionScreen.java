@@ -6,6 +6,7 @@ import java.awt.GridLayout;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import javax.swing.BorderFactory;
@@ -39,7 +40,7 @@ public class SubscriptionScreen extends Screen {
     private final JTable table;
     private final JTextField nameField = new JTextField();
     private final JTextField priceField = new JTextField();
-    private final JComboBox<String> categoryBox = new JComboBox<>();
+    private final ChoiceField categoryBox = new ChoiceField();
     private final JComboBox<BillingCycle> cycleBox = new JComboBox<>(BillingCycle.values());
     private final JTextField dueField = new DateField(false);
     private final JLabel totalLabel = new JLabel(" ");
@@ -95,7 +96,6 @@ public class SubscriptionScreen extends Screen {
         form.add(new JLabel("Next due (click to pick)"));
         form.add(nameField);
         form.add(priceField);
-        categoryBox.setEditable(true);
         form.add(categoryBox);
         form.add(cycleBox);
         form.add(dueField);
@@ -151,13 +151,8 @@ public class SubscriptionScreen extends Screen {
             totalLabel.setText(String.format("%d subscription(s), about %.2f a year",
                     rows.size(), subscriptions.getTotalYearlyCost(username)));
 
-            // The category list follows the expense categories, keeping what is typed
-            Object typed = categoryBox.getEditor().getItem();
-            categoryBox.removeAllItems();
-            for (String c : categories.getCategories(username, true)) {
-                categoryBox.addItem(c);
-            }
-            categoryBox.setSelectedItem(typed == null ? "" : typed);
+            // The category list follows the expense categories, keeping what is chosen or typed
+            categoryBox.setOptions(categories.getCategories(username, true));
         } finally {
             loading = false;
         }
@@ -180,7 +175,7 @@ public class SubscriptionScreen extends Screen {
         }
         nameField.setText(s.getName());
         priceField.setText(String.valueOf(s.getPrice()));
-        categoryBox.setSelectedItem(s.getCategory());
+        categoryBox.setValue(s.getCategory());
         cycleBox.setSelectedItem(s.getCycle());
         dueField.setText(s.getNextDueDate().toString());
     }
@@ -199,6 +194,7 @@ public class SubscriptionScreen extends Screen {
         try {
             Subscription s = readForm(null);
             subscriptions.add(s);
+            rememberCustomCategory();
             changed();
             onClear();
             showMessage("Added " + s.getName() + ".");
@@ -222,6 +218,7 @@ public class SubscriptionScreen extends Screen {
             s.setCycle(checked.getCycle());
             s.setNextDueDate(checked.getNextDueDate());
             subscriptions.update(s);
+            rememberCustomCategory();
             changed();
             showMessage("Updated " + s.getName() + ".");
         } catch (InvalidAmountException | IllegalArgumentException e) {
@@ -267,7 +264,7 @@ public class SubscriptionScreen extends Screen {
         table.clearSelection();
         nameField.setText("");
         priceField.setText("");
-        categoryBox.setSelectedItem("");
+        categoryBox.clear();
         cycleBox.setSelectedItem(BillingCycle.MONTHLY);
         dueField.setText(LocalDate.now().toString());
     }
@@ -286,10 +283,9 @@ public class SubscriptionScreen extends Screen {
         } catch (NumberFormatException e) {
             throw new InvalidAmountException("Price must be a number above zero.");
         }
-        Object cat = categoryBox.getEditor().getItem();
-        String category = cat == null ? "" : cat.toString().trim();
+        String category = categoryBox.getValue();
         if (category.isEmpty()) {
-            throw new IllegalArgumentException("Choose or type a category.");
+            throw new IllegalArgumentException("Choose a category, or pick Custom... and type one.");
         }
         BillingCycle cycle = (BillingCycle) cycleBox.getSelectedItem();
         LocalDate due;
@@ -299,6 +295,13 @@ public class SubscriptionScreen extends Screen {
             throw new IllegalArgumentException("Enter the date as yyyy-mm-dd, for example 2026-03-15.");
         }
         return new Subscription(username, name, price, category, cycle, due);
+    }
+
+    // A category typed with Custom... joins the saved list of expense categories
+    private void rememberCustomCategory() {
+        if (categoryBox.isCustom()) {
+            categories.addCategory(username, categoryBox.getValue(), true);
+        }
     }
 
     private void changed() {
@@ -315,11 +318,34 @@ public class SubscriptionScreen extends Screen {
                 JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
     }
 
+    // A dropdown of payment methods; Custom... lets the user type another one. Null if cancelled.
     protected String askPaymentMethod(Subscription s) {
-        Object choice = JOptionPane.showInputDialog(this,
-                String.format("Pay %.2f for %s. How are you paying?", s.getPrice(), s.getName()),
-                getTitle(), JOptionPane.QUESTION_MESSAGE, null, PAYMENT_METHODS, PAYMENT_METHODS[0]);
-        return choice == null ? null : choice.toString();
+        ChoiceField methodField = new ChoiceField();
+        // The standard methods, then every payment method this user has typed before
+        List<String> methods = new ArrayList<>(Arrays.asList(PAYMENT_METHODS));
+        for (Transaction t : transactions.getByUser(username)) {
+            if (t instanceof Expense) {
+                methods.add(((Expense) t).getPaymentMethod());
+            }
+        }
+        methodField.setOptions(methods);
+        methodField.setValue(PAYMENT_METHODS[0]);
+
+        JPanel panel = new JPanel(new GridLayout(2, 1, 0, 6));
+        panel.add(new JLabel(String.format("Pay %.2f for %s. How are you paying?", s.getPrice(), s.getName())));
+        panel.add(methodField);
+
+        int answer = JOptionPane.showConfirmDialog(this, panel, getTitle(),
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (answer != JOptionPane.OK_OPTION) {
+            return null;
+        }
+        String method = methodField.getValue();
+        if (method.isEmpty()) {
+            showError("Choose a payment method, or pick Custom... and type one.");
+            return null;
+        }
+        return method;
     }
 
     // Colours overdue rows red and due-soon rows orange
