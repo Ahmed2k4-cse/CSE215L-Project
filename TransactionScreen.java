@@ -49,7 +49,7 @@ public class TransactionScreen extends Screen {
     // The entry form
     private final JComboBox<String> typeBox = new JComboBox<>(new String[]{INCOME, EXPENSE});
     private final JTextField amountField = new JTextField();
-    private final JTextField dateField = new JTextField();
+    private final JTextField dateField = new DateField(false);
     private final JComboBox<String> categoryBox = new JComboBox<>();
     private final JLabel detailLabel = new JLabel("Payment method");
     private final JComboBox<String> detailBox = new JComboBox<>();
@@ -57,8 +57,8 @@ public class TransactionScreen extends Screen {
 
     // The filter row
     private final JComboBox<String> filterCategory = new JComboBox<>();
-    private final JTextField fromField = new JTextField();
-    private final JTextField toField = new JTextField();
+    private final JTextField fromField = new DateField(true);
+    private final JTextField toField = new DateField(true);
     private final JTextField minField = new JTextField();
     private final JTextField maxField = new JTextField();
     private final JTextField textField = new JTextField();
@@ -115,8 +115,8 @@ public class TransactionScreen extends Screen {
         filterCategory.setEditable(true);
         JPanel filterGrid = new JPanel(new GridLayout(2, 6, 8, 4));
         filterGrid.add(new JLabel("Category"));
-        filterGrid.add(new JLabel("From (yyyy-mm-dd)"));
-        filterGrid.add(new JLabel("To (yyyy-mm-dd)"));
+        filterGrid.add(new JLabel("From (click to pick)"));
+        filterGrid.add(new JLabel("To (click to pick)"));
         filterGrid.add(new JLabel("Min amount"));
         filterGrid.add(new JLabel("Max amount"));
         filterGrid.add(new JLabel("Text"));
@@ -157,7 +157,7 @@ public class TransactionScreen extends Screen {
         JPanel form = new JPanel(new GridLayout(2, 6, 8, 4));
         form.add(new JLabel("Type"));
         form.add(new JLabel("Amount"));
-        form.add(new JLabel("Date (yyyy-mm-dd)"));
+        form.add(new JLabel("Date (click to pick)"));
         form.add(new JLabel("Category"));
         form.add(detailLabel);
         form.add(new JLabel("Note"));

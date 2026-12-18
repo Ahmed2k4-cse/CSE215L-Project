@@ -114,6 +114,8 @@ public class TransactionScreenTest {
 
         check("starts empty for a new user", rowCount(s) == 0);
         check("form is hidden at the start", !visible(s, "formPanel"));
+        check("date boxes are calendar pickers, not typed", !tf(s, "dateField").isEditable()
+                && !tf(s, "fromField").isEditable() && !tf(s, "toField").isEditable());
         s.onNew();
         check("Add transaction shows the form with Add only", visible(s, "formPanel")
                 && visible(s, "addSubmitButton") && !visible(s, "updateButton") && !visible(s, "deleteButton"));

@@ -41,7 +41,7 @@ public class SubscriptionScreen extends Screen {
     private final JTextField priceField = new JTextField();
     private final JComboBox<String> categoryBox = new JComboBox<>();
     private final JComboBox<BillingCycle> cycleBox = new JComboBox<>(BillingCycle.values());
-    private final JTextField dueField = new JTextField();
+    private final JTextField dueField = new DateField(false);
     private final JLabel totalLabel = new JLabel(" ");
 
     // The subscriptions shown in the table, in the same order as its rows
@@ -92,7 +92,7 @@ public class SubscriptionScreen extends Screen {
         form.add(new JLabel("Price"));
         form.add(new JLabel("Category"));
         form.add(new JLabel("Billing cycle"));
-        form.add(new JLabel("Next due (yyyy-mm-dd)"));
+        form.add(new JLabel("Next due (click to pick)"));
         form.add(nameField);
         form.add(priceField);
         categoryBox.setEditable(true);
