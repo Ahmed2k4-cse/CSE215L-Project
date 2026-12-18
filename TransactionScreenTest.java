@@ -67,6 +67,10 @@ public class TransactionScreenTest {
         return (JComboBox<String>) field(o, name);
     }
 
+    static boolean visible(Object o, String name) throws Exception {
+        return ((javax.swing.JComponent) field(o, name)).isVisible();
+    }
+
     static JTable table(Object o) throws Exception {
         return (JTable) field(o, "table");
     }
@@ -109,6 +113,12 @@ public class TransactionScreenTest {
         String today = LocalDate.now().toString();
 
         check("starts empty for a new user", rowCount(s) == 0);
+        check("form is hidden at the start", !visible(s, "formPanel"));
+        s.onNew();
+        check("Add transaction shows the form with Add only", visible(s, "formPanel")
+                && visible(s, "addSubmitButton") && !visible(s, "updateButton") && !visible(s, "deleteButton"));
+        s.closeForm();
+        check("Cancel hides the form", !visible(s, "formPanel"));
 
         // ----- bad input -----
         for (String bad : new String[]{"", "abc", "-5", "0", "NaN"}) {
@@ -190,12 +200,15 @@ public class TransactionScreenTest {
                 && cb(s, "typeBox").getSelectedItem().equals("Expense")
                 && tf(s, "dateField").getText().equals("2026-01-03")
                 && tf(s, "noteField").getText().equals("rent"));
+        check("selecting a row shows Update and Delete, not Add", visible(s, "formPanel")
+                && !visible(s, "addSubmitButton") && visible(s, "updateButton") && visible(s, "deleteButton"));
         String rentId = tm.searchByText("alice", "rent").get(0).getId();
         tf(s, "amountField").setText("650");
         s.onEdit();
         Transaction rent = tm.findById(rentId);
         check("update changes amount, keeps id and count", rent != null && rent.getAmount() == 650
                 && rowCount(s) == before);
+        check("form hides after update", !visible(s, "formPanel") && table(s).getSelectedRow() < 0);
         // change type
         for (int i = 0; i < rowCount(s); i++) {
             if (cell(s, i, 5).equals("rent")) {
@@ -231,6 +244,7 @@ public class TransactionScreenTest {
         s.answer = true;
         s.onDelete();
         check("delete after 'yes' removes entry", tm.findById(rentId) == null);
+        check("form hides after delete", !visible(s, "formPanel"));
         s.errors.clear();
         table(s).clearSelection();
         s.onDelete();

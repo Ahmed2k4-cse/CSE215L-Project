@@ -25,6 +25,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 // Lets the user add, change, delete, filter and categorise their income and expenses.
+// The entry form is hidden until Add transaction is pressed or a table row is selected.
 public class TransactionScreen extends Screen {
 
     private static final String[] COLUMNS =
@@ -69,6 +70,13 @@ public class TransactionScreen extends Screen {
     private List<Transaction> rows = new ArrayList<>();
     private Filter filter = null;
     private boolean loading = false;
+
+    // The form is hidden until the user adds an entry or selects one in the table
+    private final JPanel formPanel = new JPanel(new BorderLayout(0, 6));
+    private final JButton addSubmitButton = new JButton("Add");
+    private final JButton updateButton = new JButton("Update");
+    private final JButton deleteButton = new JButton("Delete");
+    private boolean editing = false;
 
     // onDataChanged is called after every change so the program can save (it may be null)
     public TransactionScreen(String username, TransactionManager manager,
@@ -160,19 +168,18 @@ public class TransactionScreen extends Screen {
         form.add(detailBox);
         form.add(noteField);
 
-        JButton addButton = new JButton("Add");
-        addButton.addActionListener(e -> onAdd());
-        JButton updateButton = new JButton("Update selected");
+        JButton openButton = new JButton("Add transaction");
+        openButton.addActionListener(e -> onNew());
+        addSubmitButton.addActionListener(e -> onAdd());
         updateButton.addActionListener(e -> onEdit());
-        JButton deleteButton = new JButton("Delete selected");
         deleteButton.addActionListener(e -> onDelete());
-        JButton clearButton = new JButton("Clear form");
-        clearButton.addActionListener(e -> onClear());
+        JButton cancelButton = new JButton("Cancel");
+        cancelButton.addActionListener(e -> closeForm());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        buttons.add(addButton);
+        buttons.add(addSubmitButton);
         buttons.add(updateButton);
         buttons.add(deleteButton);
-        buttons.add(clearButton);
+        buttons.add(cancelButton);
 
         JButton addCategoryButton = new JButton("Add category");
         addCategoryButton.addActionListener(e -> onAddCategory());
@@ -188,20 +195,30 @@ public class TransactionScreen extends Screen {
         buttonRows.add(buttons);
         buttonRows.add(categoryTools);
 
+        formPanel.add(form, BorderLayout.CENTER);
+        formPanel.add(buttonRows, BorderLayout.SOUTH);
+        formPanel.setVisible(false);
+
+        // Only the Add transaction button shows until the form is needed
+        JPanel openRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        openRow.add(openButton);
+
         JPanel bottom = new JPanel(new BorderLayout(0, 6));
-        bottom.add(form, BorderLayout.CENTER);
-        bottom.add(buttonRows, BorderLayout.SOUTH);
+        bottom.add(openRow, BorderLayout.NORTH);
+        bottom.add(formPanel, BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
 
         typeBox.setSelectedItem(EXPENSE);
         refresh();
-        onClear();
+        closeForm();
     }
 
     // ---------- showing the data ----------
 
     @Override
     public void refresh() {
+        // While editing, the same entry stays selected after the table is rebuilt
+        Transaction editedEntry = editing ? selected() : null;
         loading = true;
         try {
             YearMonth month = YearMonth.now();
@@ -228,10 +245,22 @@ public class TransactionScreen extends Screen {
             countLabel.setText("Showing " + rows.size() + " of " + all.size() + " entries"
                     + (filter == null ? "" : " (filtered)"));
 
+            if (editedEntry != null) {
+                for (int i = 0; i < rows.size(); i++) {
+                    if (rows.get(i).getId().equals(editedEntry.getId())) {
+                        table.setRowSelectionInterval(i, i);
+                    }
+                }
+            }
+
             reloadFormLists();
             reloadFilterCategories();
         } finally {
             loading = false;
+        }
+        // The entry being edited is gone (deleted or filtered out): close the form
+        if (editing && table.getSelectedRow() < 0) {
+            closeForm();
         }
     }
 
@@ -308,6 +337,9 @@ public class TransactionScreen extends Screen {
     private void fillFormFromSelection() {
         Transaction t = selected();
         if (t == null) {
+            if (editing) {
+                closeForm();
+            }
             return;
         }
         loading = true;
@@ -322,6 +354,8 @@ public class TransactionScreen extends Screen {
         categoryBox.setSelectedItem(t.getCategory());
         detailBox.setSelectedItem(detailOf(t));
         noteField.setText(t.getNote() == null ? "" : t.getNote());
+        editing = true;
+        showForm();
     }
 
     private Transaction selected() {
@@ -339,7 +373,7 @@ public class TransactionScreen extends Screen {
             Transaction t = buildFromForm();
             manager.addTransaction(t);
             changed();
-            onClear();
+            closeForm();
         } catch (InvalidAmountException | IllegalArgumentException e) {
             showError(e.getMessage());
         }
@@ -357,7 +391,7 @@ public class TransactionScreen extends Screen {
             t.setId(old.getId());
             manager.updateTransaction(t);
             changed();
-            onClear();
+            closeForm();
         } catch (InvalidAmountException | IllegalArgumentException e) {
             showError(e.getMessage());
         }
@@ -375,11 +409,38 @@ public class TransactionScreen extends Screen {
         }
         manager.deleteTransaction(t.getId());
         changed();
-        onClear();
+        closeForm();
     }
 
-    void onClear() {
+    // The Add transaction button: shows an empty form for a new entry
+    void onNew() {
+        editing = false;
         table.clearSelection();
+        resetFields();
+        showForm();
+    }
+
+    // Empties the form, hides it and unselects the table row
+    void closeForm() {
+        editing = false;
+        table.clearSelection();
+        resetFields();
+        formPanel.setVisible(false);
+        revalidate();
+        repaint();
+    }
+
+    // Shows the form: Add for a new entry, Update and Delete for a selected one
+    private void showForm() {
+        addSubmitButton.setVisible(!editing);
+        updateButton.setVisible(editing);
+        deleteButton.setVisible(editing);
+        formPanel.setVisible(true);
+        revalidate();
+        repaint();
+    }
+
+    private void resetFields() {
         amountField.setText("");
         dateField.setText(LocalDate.now().toString());
         categoryBox.setSelectedItem("");
