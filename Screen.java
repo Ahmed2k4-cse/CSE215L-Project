@@ -15,6 +15,7 @@ public abstract class Screen extends JPanel {
 
     public abstract void refresh();
 
+    // Displays an error message for this screen.
     protected void showError(String message) {
         JOptionPane.showMessageDialog(
                 this,
@@ -24,6 +25,7 @@ public abstract class Screen extends JPanel {
         );
     }
 
+    // Displays an information message for this screen.
     protected void showMessage(String message) {
         JOptionPane.showMessageDialog(
                 this,

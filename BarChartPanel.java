@@ -8,6 +8,7 @@ import java.util.Locale;
 import javax.swing.JPanel;
 
 public class BarChartPanel extends JPanel {
+
     private String[] labels = new String[0];
     private double[] values = new double[0];
 
@@ -15,71 +16,7 @@ public class BarChartPanel extends JPanel {
         setPreferredSize(new Dimension(420, 260));
     }
 
-    // Stores copies of the arrays, so the caller changing their arrays later does not change the chart.
-    public void setData(String[] labels, double[] values) {
-        if (labels == null || values == null) {
-            throw new IllegalArgumentException("Labels and values are required.");
-        }
-        if (labels.length != values.length) {
-            throw new IllegalArgumentException("Labels and values must be the same length.");
-        }
-        for (double v : values) {
-            if (Double.isNaN(v) || Double.isInfinite(v) || v < 0) {
-                throw new IllegalArgumentException("Values must be finite numbers that are not negative.");
-            }
-        }
-        this.labels = labels.clone();
-        this.values = values.clone();
-        repaint();
-    }
-
-    // A tidy gap between the grid lines: 1, 2 or 5 times a power of ten, giving about 4 lines.
-    static double niceStep(double max) {
-        double rough = max / 4;
-        double magnitude = Math.pow(10, Math.floor(Math.log10(rough)));
-        double normalised = rough / magnitude;
-        double nice;
-        if (normalised <= 1) {
-            nice = 1;
-        } else if (normalised <= 2) {
-            nice = 2;
-        } else if (normalised <= 5) {
-            nice = 5;
-        } else {
-            nice = 10;
-        }
-        return nice * magnitude;
-    }
-
-    static String format(double v) {
-        if (v >= 1e9) {
-            return String.format(Locale.US, "%.1fB", v / 1e9);
-        }
-        if (v >= 1e6) {
-            return String.format(Locale.US, "%.1fM", v / 1e6);
-        }
-        if (v >= 1000) {
-            return String.format(Locale.US, "%,.0f", v);
-        }
-        if (v == Math.rint(v)) {
-            return String.format(Locale.US, "%.0f", v);
-        }
-        return String.format(Locale.US, "%.2f", v);
-    }
-
-    @Override
-    protected void paintComponent(Graphics g) {
-        super.paintComponent(g);
-        Graphics2D g2 = (Graphics2D) g.create();
-        try {
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            draw(g2);
-        } finally {
-            g2.dispose();
-        }
-    }
-
+    // Draws the bars and labels for the current data.
     private void draw(Graphics2D g2) {
         int w = getWidth();
         int h = getHeight();
@@ -163,6 +100,7 @@ public class BarChartPanel extends JPanel {
         }
     }
 
+    // Shortens text so it fits within the chart.
     private static String clip(String text, FontMetrics fm, int maxWidth) {
         if (text == null) {
             return "";
@@ -177,4 +115,70 @@ public class BarChartPanel extends JPanel {
         }
         return text.substring(0, end) + ellipsis;
     }
+
+// Stores copies of the arrays, so the caller changing their arrays later does not change the chart.
+    public void setData(String[] labels, double[] values) {
+        if (labels == null || values == null) {
+            throw new IllegalArgumentException("Labels and values are required.");
+        }
+        if (labels.length != values.length) {
+            throw new IllegalArgumentException("Labels and values must be the same length.");
+        }
+        for (double v : values) {
+            if (Double.isNaN(v) || Double.isInfinite(v) || v < 0) {
+                throw new IllegalArgumentException("Values must be finite numbers that are not negative.");
+            }
+        }
+        this.labels = labels.clone();
+        this.values = values.clone();
+        repaint();
+    }
+
+    // A tidy gap between the grid lines: 1, 2 or 5 times a power of ten, giving about 4 lines.
+    static double niceStep(double max) {
+        double rough = max / 4;
+        double magnitude = Math.pow(10, Math.floor(Math.log10(rough)));
+        double normalised = rough / magnitude;
+        double nice;
+        if (normalised <= 1) {
+            nice = 1;
+        } else if (normalised <= 2) {
+            nice = 2;
+        } else if (normalised <= 5) {
+            nice = 5;
+        } else {
+            nice = 10;
+        }
+        return nice * magnitude;
+    }
+
+    static String format(double v) {
+        if (v >= 1e9) {
+            return String.format(Locale.US, "%.1fB", v / 1e9);
+        }
+        if (v >= 1e6) {
+            return String.format(Locale.US, "%.1fM", v / 1e6);
+        }
+        if (v >= 1000) {
+            return String.format(Locale.US, "%,.0f", v);
+        }
+        if (v == Math.rint(v)) {
+            return String.format(Locale.US, "%.0f", v);
+        }
+        return String.format(Locale.US, "%.2f", v);
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            draw(g2);
+        } finally {
+            g2.dispose();
+        }
+    }
+
 }

@@ -1,24 +1,26 @@
 public class User {
     private final String username;
-    private final String passwordHash;
+    private final String password;
 
-    public User(String username, String passwordHash) {
+    public User(String username, String password) {
         this.username = username;
-        this.passwordHash = passwordHash;
+        this.password = password;
     }
 
     public String getUsername() {
         return username;
     }
 
-    public String getPasswordHash() {
-        return passwordHash;
+    public String getPassword() {
+        return password;
     }
 
+    // Converts this user into one saved text line.
     public String toFileString() {
-        return username + "|" + passwordHash;
+        return username + "|" + password;
     }
 
+    // Builds a user from one saved text line.
     public static User fromFileString(String line) {
         String[] parts = line.split("\\|");
         if (parts.length != 2) {

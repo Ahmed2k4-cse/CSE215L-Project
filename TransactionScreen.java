@@ -30,6 +30,20 @@ import javax.swing.table.DefaultTableModel;
 // Category and Source / Payment method are dropdowns; Custom... turns one into a typeable field.
 public class TransactionScreen extends Screen {
 
+    // The category and detail lists follow the chosen type. What is chosen or typed stays.
+
+// A category typed with Custom... joins the saved list of categories for this type
+
+// The filter offers the income and the expense categories together
+
+// Shows the form: Add for a new entry, Update and Delete for a selected one
+
+// Checks the form in order (amount, date, category) and makes an Income or an Expense
+
+// A real number above zero
+
+// A real number, zero or more (used for the filter)
+
     private static final String[] COLUMNS =
             {"Date", "Type", "Category", "Amount", "Source / Payment", "Note"};
     private static final int TYPE_COLUMN = 1;
@@ -51,7 +65,7 @@ public class TransactionScreen extends Screen {
     // The entry form
     private final JComboBox<String> typeBox = new JComboBox<>(new String[]{INCOME, EXPENSE});
     private final JTextField amountField = new JTextField();
-    private final JTextField dateField = new DateField(false);
+    private final DateField dateField = new DateField(false);
     private final ChoiceField categoryBox = new ChoiceField();
     private final JLabel detailLabel = new JLabel("Payment method");
     private final ChoiceField detailBox = new ChoiceField();
@@ -59,10 +73,10 @@ public class TransactionScreen extends Screen {
 
     // The filter row
     private final ChoiceField filterCategory = new ChoiceField(false);
-    private final JTextField fromField = new DateField(true);
-    private final JTextField toField = new DateField(true);
-    private final JTextField minField = new NumberField();
-    private final JTextField maxField = new NumberField();
+    private final DateField fromField = new DateField(true);
+    private final DateField toField = new DateField(true);
+    private final NumberField minField = new NumberField();
+    private final NumberField maxField = new NumberField();
     private final JButton clearFilterButton = new JButton("Clear filter");
 
     // The entries shown in the table, in the same order as its rows
@@ -192,7 +206,199 @@ public class TransactionScreen extends Screen {
         closeForm();
     }
 
-    // ---------- showing the data ----------
+    // Updates category and detail choices for the selected type.
+    private void reloadFormLists() {
+        categoryBox.setOptions(categories.getCategories(username, isExpense()));
+        detailLabel.setText(isExpense() ? "Payment method" : "Source");
+        // The standard choices, then every source / payment method this user has typed before
+        List<String> details = new ArrayList<>(Arrays.asList(isExpense() ? PAYMENT_METHODS : INCOME_SOURCES));
+        for (Transaction t : manager.getByUser(username)) {
+            if (isExpense() == (t instanceof Expense)) {
+                details.add(detailOf(t));
+            }
+        }
+        detailBox.setOptions(details);
+    }
+
+    // Saves a newly typed category for later use.
+    private void rememberCustomCategory() {
+        if (categoryBox.isCustom()) {
+            categories.addCategory(username, categoryBox.getValue(), isExpense());
+        }
+    }
+
+    // Combines income and expense categories for filtering.
+    private void reloadFilterCategories() {
+        List<String> all = new ArrayList<>();
+        for (boolean expense : new boolean[]{true, false}) {
+            for (String c : categories.getCategories(username, expense)) {
+                boolean known = false;
+                for (String existing : all) {
+                    known = known || existing.equalsIgnoreCase(c);
+                }
+                if (!known) {
+                    all.add(c);
+                }
+            }
+        }
+        filterCategory.setOptions(all);
+    }
+
+    // Gets the source or payment method for a transaction.
+    private static String detailOf(Transaction t) {
+        if (t instanceof Income) {
+            return ((Income) t).getSource();
+        }
+        if (t instanceof Expense) {
+            return ((Expense) t).getPaymentMethod();
+        }
+        return "";
+    }
+
+    private boolean isExpense() {
+        return EXPENSE.equals(typeBox.getSelectedItem());
+    }
+
+    // Updates the form choices after the transaction type changes.
+    private void onTypeChanged() {
+        reloadFormLists();
+    }
+
+    // Copies the selected transaction into the form.
+    private void fillFormFromSelection() {
+        Transaction t = selected();
+        if (t == null) {
+            if (editing) {
+                closeForm();
+            }
+            return;
+        }
+        boolean adding = formPanel.isVisible() && !editing;
+        loading = true;
+        try {
+            typeBox.setSelectedItem(t instanceof Income ? INCOME : EXPENSE);
+        } finally {
+            loading = false;
+        }
+        reloadFormLists();
+        amountField.setText(String.valueOf(t.getAmount()));
+        dateField.setText(t.getDate().toString());
+        categoryBox.setValue(t.getCategory());
+        detailBox.setValue(detailOf(t));
+        noteField.setText(t.getNote() == null ? "" : t.getNote());
+        editing = !adding;
+        showForm();
+    }
+
+    // Returns the transaction selected in the table.
+    private Transaction selected() {
+        int row = table.getSelectedRow();
+        if (row < 0 || row >= rows.size()) {
+            return null;
+        }
+        return rows.get(row);
+    }
+
+    // Shows the controls appropriate to the current form mode.
+    private void showForm() {
+        openButton.setVisible(false);
+        addSubmitButton.setVisible(!editing);
+        updateButton.setVisible(editing);
+        deleteButton.setVisible(editing);
+        formPanel.setVisible(true);
+        revalidate();
+        repaint();
+    }
+
+    // Clears the form and restores its default values.
+    private void resetFields() {
+        amountField.setText("");
+        dateField.setText(LocalDate.now().toString());
+        categoryBox.clear();
+        detailBox.clear();
+        noteField.setText("");
+    }
+
+    // Validates the fields and builds an income or expense.
+    private Transaction buildFromForm() throws InvalidAmountException {
+        double amount = parseAmount(amountField.getText(), "amount");
+        LocalDate date = parseDate(dateField.getText(), "date");
+        String category = categoryBox.getValue();
+        if (category.isEmpty()) {
+            throw new IllegalArgumentException("Choose or type a category.");
+        }
+        String detail = detailBox.getValue();
+        String note = noteField.getText().trim();
+        if (isExpense()) {
+            return new Expense(username, amount, date, category, detail, note);
+        }
+        return new Income(username, amount, date, category, detail, note);
+    }
+
+    // Checks whether a text field is empty.
+    private static boolean blank(JTextField field) {
+        return field.getText().trim().isEmpty();
+    }
+
+    // Reads a positive amount from text.
+    private static double parseAmount(String text, String name) {
+        double value = parseNumber(text, name);
+        if (value <= 0) {
+            throw new IllegalArgumentException("The " + name + " must be a number above zero.");
+        }
+        return value;
+    }
+
+    // Reads a non-negative amount from text.
+    private static double parseAmountOrZero(String text, String name) {
+        double value = parseNumber(text, name);
+        if (value < 0) {
+            throw new IllegalArgumentException("The " + name + " cannot be below zero.");
+        }
+        return value;
+    }
+
+    // Converts text into a finite number or reports invalid input.
+    private static double parseNumber(String text, String name) {
+        String t = text == null ? "" : text.trim();
+        if (t.isEmpty()) {
+            throw new IllegalArgumentException("Enter the " + name + ".");
+        }
+        double value;
+        try {
+            value = Double.parseDouble(t);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("The " + name + " must be a number above zero.");
+        }
+        if (Double.isNaN(value) || Double.isInfinite(value)) {
+            throw new IllegalArgumentException("The " + name + " must be a number above zero.");
+        }
+        return value;
+    }
+
+    // Converts date text into a LocalDate or reports invalid input.
+    private static LocalDate parseDate(String text, String name) {
+        String t = text == null ? "" : text.trim();
+        if (t.isEmpty()) {
+            throw new IllegalArgumentException("Enter the " + name + " as yyyy-mm-dd.");
+        }
+        try {
+            return LocalDate.parse(t);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("The " + name + " \"" + t
+                    + "\" is not a real date. Use yyyy-mm-dd, for example 2026-03-15.");
+        }
+    }
+
+    // Refreshes the screen and saves after a transaction change.
+    private void changed() {
+        refresh();
+        if (onDataChanged != null) {
+            onDataChanged.run();
+        }
+    }
+
+// ---------- showing the data ----------
 
     @Override
     public void refresh() {
@@ -244,96 +450,7 @@ public class TransactionScreen extends Screen {
         }
     }
 
-    // The category and detail lists follow the chosen type. What is chosen or typed stays.
-    private void reloadFormLists() {
-        categoryBox.setOptions(categories.getCategories(username, isExpense()));
-        detailLabel.setText(isExpense() ? "Payment method" : "Source");
-        // The standard choices, then every source / payment method this user has typed before
-        List<String> details = new ArrayList<>(Arrays.asList(isExpense() ? PAYMENT_METHODS : INCOME_SOURCES));
-        for (Transaction t : manager.getByUser(username)) {
-            if (isExpense() == (t instanceof Expense)) {
-                details.add(detailOf(t));
-            }
-        }
-        detailBox.setOptions(details);
-    }
-
-    // A category typed with Custom... joins the saved list of categories for this type
-    private void rememberCustomCategory() {
-        if (categoryBox.isCustom()) {
-            categories.addCategory(username, categoryBox.getValue(), isExpense());
-        }
-    }
-
-    // The filter offers the income and the expense categories together
-    private void reloadFilterCategories() {
-        List<String> all = new ArrayList<>();
-        for (boolean expense : new boolean[]{true, false}) {
-            for (String c : categories.getCategories(username, expense)) {
-                boolean known = false;
-                for (String existing : all) {
-                    known = known || existing.equalsIgnoreCase(c);
-                }
-                if (!known) {
-                    all.add(c);
-                }
-            }
-        }
-        filterCategory.setOptions(all);
-    }
-
-    private static String detailOf(Transaction t) {
-        if (t instanceof Income) {
-            return ((Income) t).getSource();
-        }
-        if (t instanceof Expense) {
-            return ((Expense) t).getPaymentMethod();
-        }
-        return "";
-    }
-
-    private boolean isExpense() {
-        return EXPENSE.equals(typeBox.getSelectedItem());
-    }
-
-    private void onTypeChanged() {
-        reloadFormLists();
-    }
-
-    private void fillFormFromSelection() {
-        Transaction t = selected();
-        if (t == null) {
-            if (editing) {
-                closeForm();
-            }
-            return;
-        }
-        boolean adding = formPanel.isVisible() && !editing;
-        loading = true;
-        try {
-            typeBox.setSelectedItem(t instanceof Income ? INCOME : EXPENSE);
-        } finally {
-            loading = false;
-        }
-        reloadFormLists();
-        amountField.setText(String.valueOf(t.getAmount()));
-        dateField.setText(t.getDate().toString());
-        categoryBox.setValue(t.getCategory());
-        detailBox.setValue(detailOf(t));
-        noteField.setText(t.getNote() == null ? "" : t.getNote());
-        editing = !adding;
-        showForm();
-    }
-
-    private Transaction selected() {
-        int row = table.getSelectedRow();
-        if (row < 0 || row >= rows.size()) {
-            return null;
-        }
-        return rows.get(row);
-    }
-
-    // ---------- form buttons ----------
+// ---------- form buttons ----------
 
     void onAdd() {
         try {
@@ -400,42 +517,7 @@ public class TransactionScreen extends Screen {
         repaint();
     }
 
-    // Shows the form: Add for a new entry, Update and Delete for a selected one
-    private void showForm() {
-        openButton.setVisible(false);
-        addSubmitButton.setVisible(!editing);
-        updateButton.setVisible(editing);
-        deleteButton.setVisible(editing);
-        formPanel.setVisible(true);
-        revalidate();
-        repaint();
-    }
-
-    private void resetFields() {
-        amountField.setText("");
-        dateField.setText(LocalDate.now().toString());
-        categoryBox.clear();
-        detailBox.clear();
-        noteField.setText("");
-    }
-
-    // Checks the form in order (amount, date, category) and makes an Income or an Expense
-    private Transaction buildFromForm() throws InvalidAmountException {
-        double amount = parseAmount(amountField.getText(), "amount");
-        LocalDate date = parseDate(dateField.getText(), "date");
-        String category = categoryBox.getValue();
-        if (category.isEmpty()) {
-            throw new IllegalArgumentException("Choose or type a category.");
-        }
-        String detail = detailBox.getValue();
-        String note = noteField.getText().trim();
-        if (isExpense()) {
-            return new Expense(username, amount, date, category, detail, note);
-        }
-        return new Income(username, amount, date, category, detail, note);
-    }
-
-    // ---------- filter ----------
+// ---------- filter ----------
 
     // Shows only the entries that match every field that is filled in
     void onFilter() {
@@ -474,66 +556,7 @@ public class TransactionScreen extends Screen {
 
     // ---------- helpers ----------
 
-    private static boolean blank(JTextField field) {
-        return field.getText().trim().isEmpty();
-    }
-
-    // A real number above zero
-    private static double parseAmount(String text, String name) {
-        double value = parseNumber(text, name);
-        if (value <= 0) {
-            throw new IllegalArgumentException("The " + name + " must be a number above zero.");
-        }
-        return value;
-    }
-
-    // A real number, zero or more (used for the filter)
-    private static double parseAmountOrZero(String text, String name) {
-        double value = parseNumber(text, name);
-        if (value < 0) {
-            throw new IllegalArgumentException("The " + name + " cannot be below zero.");
-        }
-        return value;
-    }
-
-    private static double parseNumber(String text, String name) {
-        String t = text == null ? "" : text.trim();
-        if (t.isEmpty()) {
-            throw new IllegalArgumentException("Enter the " + name + ".");
-        }
-        double value;
-        try {
-            value = Double.parseDouble(t);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("The " + name + " must be a number above zero.");
-        }
-        if (Double.isNaN(value) || Double.isInfinite(value)) {
-            throw new IllegalArgumentException("The " + name + " must be a number above zero.");
-        }
-        return value;
-    }
-
-    private static LocalDate parseDate(String text, String name) {
-        String t = text == null ? "" : text.trim();
-        if (t.isEmpty()) {
-            throw new IllegalArgumentException("Enter the " + name + " as yyyy-mm-dd.");
-        }
-        try {
-            return LocalDate.parse(t);
-        } catch (DateTimeParseException e) {
-            throw new IllegalArgumentException("The " + name + " \"" + t
-                    + "\" is not a real date. Use yyyy-mm-dd, for example 2026-03-15.");
-        }
-    }
-
-    private void changed() {
-        refresh();
-        if (onDataChanged != null) {
-            onDataChanged.run();
-        }
-    }
-
-    // Overridable so screen tests can avoid opening a dialog.
+// Overridable so screen tests can avoid opening a dialog.
     protected boolean confirm(String message) {
         return JOptionPane.showConfirmDialog(this, message, getTitle(),
                 JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;

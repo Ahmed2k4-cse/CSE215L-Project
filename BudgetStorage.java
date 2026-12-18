@@ -5,7 +5,8 @@ import java.util.Set;
 
 // Saves and loads budgets and subscriptions through FileStorage.
 public class BudgetStorage {
-    public static final String BUDGETS_FILE = "budgets.txt";
+
+public static final String BUDGETS_FILE = "budgets.txt";
     public static final String SUBSCRIPTIONS_FILE = "subscriptions.txt";
 
     private final FileStorage storage;
@@ -15,6 +16,16 @@ public class BudgetStorage {
             throw new IllegalArgumentException("FileStorage is required.");
         }
         this.storage = storage;
+    }
+
+    // Checks whether an ID is a positive serial number.
+    private static boolean isSerialNumber(String id) {
+        try {
+            int number = Integer.parseInt(id);
+            return number > 0 && String.valueOf(number).equals(id);
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     public void saveBudgets(List<Budget> list) throws DataFileException {
@@ -55,6 +66,7 @@ public class BudgetStorage {
         return result;
     }
 
+    // Writes subscriptions as lines in the subscriptions file.
     public void saveSubscriptions(List<Subscription> list) throws DataFileException {
         if (list == null) {
             throw new IllegalArgumentException("The list of subscriptions is required.");
@@ -89,6 +101,29 @@ public class BudgetStorage {
             }
             result.add(s);
         }
+
+        Set<String> serialIds = new HashSet<>();
+        for (Subscription s : result) {
+            if (isSerialNumber(s.getId())) {
+                serialIds.add(s.getId());
+            }
+        }
+        int nextSerial = 1;
+        boolean changedIds = false;
+        for (Subscription s : result) {
+            if (!isSerialNumber(s.getId())) {
+                while (serialIds.contains(String.valueOf(nextSerial))) {
+                    nextSerial++;
+                }
+                s.setId(String.valueOf(nextSerial++));
+                serialIds.add(s.getId());
+                changedIds = true;
+            }
+        }
+        if (changedIds) {
+            saveSubscriptions(result);
+        }
         return result;
     }
+
 }

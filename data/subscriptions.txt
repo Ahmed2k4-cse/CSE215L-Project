@@ -1,2 +1,2 @@
-7c79816b-96f4-4572-8148-22d31925e530|Safwan2k4|Netflix|2000.0|Entertainment|WEEKLY|2027-01-14|true
-9b34d613-c2a1-464b-8dae-c57f575d5106|Safwan2k4|Netflix|200000.0|Entertainment|MONTHLY|2026-12-18|false
+1|Safwan2k4|Netflix|2000.0|Entertainment|WEEKLY|2027-01-14|true
+2|Safwan2k4|Netflix|200000.0|Entertainment|MONTHLY|2026-12-18|false

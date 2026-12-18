@@ -10,6 +10,7 @@ import java.util.Locale;
 import javax.swing.JPanel;
 
 public class PieChartPanel extends JPanel {
+
     private static final int MARGIN = 12;
     private static final int BOX = 12;
 
@@ -20,37 +21,7 @@ public class PieChartPanel extends JPanel {
         setPreferredSize(new Dimension(420, 260));
     }
 
-    // Stores copies of the arrays, so the caller changing their arrays later does not change the chart.
-    public void setData(String[] labels, double[] values) {
-        if (labels == null || values == null) {
-            throw new IllegalArgumentException("Labels and values are required.");
-        }
-        if (labels.length != values.length) {
-            throw new IllegalArgumentException("Labels and values must be the same length.");
-        }
-        for (double v : values) {
-            if (Double.isNaN(v) || Double.isInfinite(v) || v < 0) {
-                throw new IllegalArgumentException("Values must be finite numbers that are not negative.");
-            }
-        }
-        this.labels = labels.clone();
-        this.values = values.clone();
-        repaint();
-    }
-
-    @Override
-    protected void paintComponent(Graphics g) {
-        super.paintComponent(g);
-        Graphics2D g2 = (Graphics2D) g.create();
-        try {
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            draw(g2);
-        } finally {
-            g2.dispose();
-        }
-    }
-
+    // Draws the pie slices, labels, and legend.
     private void draw(Graphics2D g2) {
         int w = getWidth();
         int h = getHeight();
@@ -139,6 +110,7 @@ public class PieChartPanel extends JPanel {
         }
     }
 
+    // Shortens text so it fits within the chart.
     private static String clip(String text, FontMetrics fm, int maxWidth) {
         if (text == null) {
             return "";
@@ -153,4 +125,36 @@ public class PieChartPanel extends JPanel {
         }
         return text.substring(0, end) + ellipsis;
     }
+
+// Stores copies of the arrays, so the caller changing their arrays later does not change the chart.
+    public void setData(String[] labels, double[] values) {
+        if (labels == null || values == null) {
+            throw new IllegalArgumentException("Labels and values are required.");
+        }
+        if (labels.length != values.length) {
+            throw new IllegalArgumentException("Labels and values must be the same length.");
+        }
+        for (double v : values) {
+            if (Double.isNaN(v) || Double.isInfinite(v) || v < 0) {
+                throw new IllegalArgumentException("Values must be finite numbers that are not negative.");
+            }
+        }
+        this.labels = labels.clone();
+        this.values = values.clone();
+        repaint();
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            draw(g2);
+        } finally {
+            g2.dispose();
+        }
+    }
+
 }

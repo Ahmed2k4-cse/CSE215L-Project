@@ -2,8 +2,25 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class BudgetManager {
-    private final ArrayList<Budget> budgets = new ArrayList<>();
+
+private final ArrayList<Budget> budgets = new ArrayList<>();
     private double warningPercent = 80;
+
+private Budget find(String user, String category) {
+        for (Budget b : budgets) {
+            if (b.getUsername().equalsIgnoreCase(user) && b.getCategory().equalsIgnoreCase(category)) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    // Checks spending and limit values before calculating status.
+    private void checkInputs(double spent, double limit) {
+        if (Double.isNaN(spent) || Double.isNaN(limit) || limit <= 0 || spent < 0) {
+            throw new IllegalArgumentException("Limit must be above zero and spent cannot be negative.");
+        }
+    }
 
     public double getWarningPercent() {
         return warningPercent;
@@ -19,6 +36,7 @@ public class BudgetManager {
         }
     }
 
+    // Removes the budget for one user and category.
     public boolean removeBudget(String user, String category) {
         Budget existing = find(user, category);
         if (existing == null) {
@@ -28,6 +46,7 @@ public class BudgetManager {
         return true;
     }
 
+    // Returns the budgets belonging to one user.
     public List<Budget> getBudgetsFor(String user) {
         List<Budget> result = new ArrayList<>();
         for (Budget b : budgets) {
@@ -38,8 +57,7 @@ public class BudgetManager {
         return result;
     }
 
-    // spent / limit x 100
-    public double getPercentUsed(double spent, double limit) {
+public double getPercentUsed(double spent, double limit) {
         checkInputs(spent, limit);
         return (spent * 100) / limit;
     }
@@ -50,6 +68,7 @@ public class BudgetManager {
         return limit - spent;
     }
 
+    // Chooses a status based on spending compared with the limit.
     public BudgetStatus getStatus(double spent, double limit) {
         double percent = getPercentUsed(spent, limit);
         if (percent > 100) {
@@ -66,23 +85,10 @@ public class BudgetManager {
         return new ArrayList<>(budgets);
     }
 
+    // Replaces the in-memory budgets with loaded data.
     public void setBudgets(List<Budget> list) {
         budgets.clear();
         budgets.addAll(list);
     }
 
-    private Budget find(String user, String category) {
-        for (Budget b : budgets) {
-            if (b.getUsername().equalsIgnoreCase(user) && b.getCategory().equalsIgnoreCase(category)) {
-                return b;
-            }
-        }
-        return null;
-    }
-
-    private void checkInputs(double spent, double limit) {
-        if (Double.isNaN(spent) || Double.isNaN(limit) || limit <= 0 || spent < 0) {
-            throw new IllegalArgumentException("Limit must be above zero and spent cannot be negative.");
-        }
-    }
 }

@@ -1,5 +1,6 @@
 public class Budget {
-    private static final String SEPARATOR = "|";
+
+private static final String SEPARATOR = "|";
 
     private final String username;
     private final String category;
@@ -18,13 +19,14 @@ public class Budget {
         this.limit = limit;
     }
 
+    // Rejects a budget limit that is not positive and finite.
     private static void checkLimit(double limit) throws InvalidAmountException {
         if (Double.isNaN(limit) || Double.isInfinite(limit) || limit <= 0) {
             throw new InvalidAmountException("Budget limit must be a number greater than zero.");
         }
     }
 
-    public String getUsername() {
+public String getUsername() {
         return username;
     }
 
@@ -41,10 +43,12 @@ public class Budget {
         this.limit = limit;
     }
 
+    // Converts this budget into one saved text line.
     public String toFileString() {
         return username + SEPARATOR + category + SEPARATOR + limit;
     }
 
+    // Builds a budget from one saved text line.
     public static Budget fromFileString(String line) {
         if (line == null) {
             throw new IllegalArgumentException("Budget line is missing.");

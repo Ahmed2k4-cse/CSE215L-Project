@@ -14,6 +14,16 @@ import javax.swing.SwingUtilities;
 
 public class MainWindow extends JFrame {
 
+    // Display login screen
+
+// Display registration screen
+
+// Display dashboard after successful login
+
+// Log out and return to login
+
+// Save all project information
+
     private final CardLayout cardLayout;
     private final JPanel mainPanel;
 
@@ -24,7 +34,6 @@ public class MainWindow extends JFrame {
     private final TransactionManager transactionManager;
     private final CategoryManager categoryManager;
     private final TransactionStorage transactionStorage;
-    private final ReportManager reportManager;
 
     private final BudgetManager budgetManager;
     private final SubscriptionManager subscriptionManager;
@@ -38,7 +47,6 @@ public class MainWindow extends JFrame {
     private BudgetScreen budgetScreen;
     private SubscriptionScreen subscriptionScreen;
     private TransactionScreen transactionScreen;
-    private ReportScreen reportScreen;
 
     public MainWindow() throws DataFileException {
 
@@ -53,11 +61,10 @@ public class MainWindow extends JFrame {
         // Create account manager
         accountManager = new AccountManager(fileStorage);
 
-        // Set up transaction and report services.
+        // Set up transaction services.
         transactionManager = new TransactionManager();
         categoryManager = new CategoryManager();
         transactionStorage = new TransactionStorage(fileStorage);
-        reportManager = new ReportManager(transactionManager, fileStorage);
 
         // Load saved transactions and categories
         transactionManager.setTransactions(
@@ -105,14 +112,14 @@ public class MainWindow extends JFrame {
         });
     }
 
-    // Display login screen
+    // Displays the login screen.
     private void showLogin() {
 
         loginScreen.refresh();
         cardLayout.show(mainPanel, "login");
     }
 
-    // Display registration screen
+    // Creates if needed, then displays registration.
     private void showRegister() {
 
         if (registerScreen == null) {
@@ -129,7 +136,7 @@ public class MainWindow extends JFrame {
         cardLayout.show(mainPanel, "register");
     }
 
-    // Display dashboard after successful login
+    // Builds the signed-in screens and displays the dashboard.
     private void showDashboard() {
 
         User currentUser = accountManager.getCurrentUser();
@@ -158,11 +165,6 @@ public class MainWindow extends JFrame {
                 this::saveAllData
         );
 
-        reportScreen = new ReportScreen(
-                currentUser.getUsername(),
-                reportManager
-        );
-
         budgetScreen = new BudgetScreen(
                 currentUser.getUsername(),
                 budgetManager,
@@ -185,7 +187,6 @@ public class MainWindow extends JFrame {
         tabs.addTab("Transactions", transactionScreen);
         tabs.addTab("Budgets", budgetScreen);
         tabs.addTab("Subscriptions", subscriptionScreen);
-        tabs.addTab("Reports", reportScreen);
         tabs.addChangeListener(e -> {
             Component selected = tabs.getSelectedComponent();
             if (selected instanceof Screen) {
@@ -212,7 +213,7 @@ public class MainWindow extends JFrame {
         mainPanel.repaint();
     }
 
-    // Log out and return to login
+    // Signs out, saves data, and returns to login.
     private void logout() {
 
         accountManager.logout();
@@ -226,7 +227,6 @@ public class MainWindow extends JFrame {
             budgetScreen = null;
             subscriptionScreen = null;
             transactionScreen = null;
-            reportScreen = null;
         }
 
         // Save now, so nothing is lost if the program is stopped without closing the window
@@ -235,7 +235,7 @@ public class MainWindow extends JFrame {
         showLogin();
     }
 
-    // Save all project information
+    // Saves each part of the application data.
     private void saveAllData() {
 
         // Each part is saved on its own, so one failure does not stop the others
@@ -280,7 +280,7 @@ public class MainWindow extends JFrame {
         }
     }
 
-    // Program starts here
+// Program starts here
     public static void main(String[] args) {
 
         SwingUtilities.invokeLater(() -> {

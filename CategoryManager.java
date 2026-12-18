@@ -6,6 +6,7 @@ import java.util.Map;
 
 // Manages default categories and categories added by users.
 public class CategoryManager {
+
     private final Map<String, List<String>> personalIncome;
     private final Map<String, List<String>> personalExpense;
 
@@ -19,7 +20,24 @@ public class CategoryManager {
         personalExpense = new HashMap<>();
     }
 
-    public List<String> getCategories(String user, boolean isExpense) {
+    // Adds a valid category to the loaded user category list.
+    private void addLoaded(Map<String, List<String>> map, String user, String category) {
+        if (!user.trim().isEmpty() && !category.trim().isEmpty()) {
+            if (!map.containsKey(user)) {
+                map.put(user, new ArrayList<String>());
+            }
+            if (!map.get(user).contains(category)) {
+                map.get(user).add(category);
+            }
+        }
+    }
+
+    // Removes or replaces characters that cannot be stored safely.
+    private String clean(String value) {
+        return value == null ? "" : value.replace("|", "/").replace("\n", " ").replace("\r", " ");
+    }
+
+public List<String> getCategories(String user, boolean isExpense) {
         List<String> result = new ArrayList<>();
         if (isExpense) {
             result.addAll(defaultExpense);
@@ -55,32 +73,7 @@ public class CategoryManager {
         return true;
     }
 
-    public boolean removeCategory(String user, String name, boolean isExpense) {
-        if (user == null || name == null) {
-            return false;
-        }
-        List<String> defaults = isExpense ? defaultExpense : defaultIncome;
-        for (String category : defaults) {
-            if (category.equalsIgnoreCase(name.trim())) {
-                return false;
-            }
-        }
-
-        Map<String, List<String>> map = isExpense ? personalExpense : personalIncome;
-        if (!map.containsKey(user)) {
-            return false;
-        }
-        List<String> categories = map.get(user);
-        for (int i = 0; i < categories.size(); i++) {
-            if (categories.get(i).equalsIgnoreCase(name.trim())) {
-                categories.remove(i);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public List<String> toFileLines() {
+        public List<String> toFileLines() {
         List<String> lines = new ArrayList<>();
         for (String user : personalIncome.keySet()) {
             for (String category : personalIncome.get(user)) {
@@ -113,18 +106,4 @@ public class CategoryManager {
         }
     }
 
-    private void addLoaded(Map<String, List<String>> map, String user, String category) {
-        if (!user.trim().isEmpty() && !category.trim().isEmpty()) {
-            if (!map.containsKey(user)) {
-                map.put(user, new ArrayList<String>());
-            }
-            if (!map.get(user).contains(category)) {
-                map.get(user).add(category);
-            }
-        }
-    }
-
-    private String clean(String value) {
-        return value == null ? "" : value.replace("|", "/").replace("\n", " ").replace("\r", " ");
-    }
 }

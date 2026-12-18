@@ -1,7 +1,6 @@
 import java.time.LocalDate;
-import java.util.UUID;
 
-public abstract class Transaction implements Exportable {
+public abstract class Transaction {
     private String id;
     private String username;
     private double amount;
@@ -21,7 +20,8 @@ public abstract class Transaction implements Exportable {
         if (category == null || category.trim().isEmpty()) {
             throw new IllegalArgumentException("Category cannot be empty.");
         }
-        this.id = UUID.randomUUID().toString();
+        // The manager assigns the next serial number when this is added.
+        this.id = "";
         this.username = username;
         this.date = date;
         this.category = category;
@@ -63,40 +63,11 @@ public abstract class Transaction implements Exportable {
         this.amount = amount;
     }
 
-    public void setDate(LocalDate date) {
-        if (date == null) {
-            throw new IllegalArgumentException("Date cannot be empty.");
-        }
-        this.date = date;
-    }
-
-    public void setCategory(String category) {
-        if (category == null || category.trim().isEmpty()) {
-            throw new IllegalArgumentException("Category cannot be empty.");
-        }
-        this.category = category;
-    }
-
-    public void setNote(String note) {
-        this.note = note;
-    }
-
     public abstract String getType();
-
-    // The source of an income or the payment method of an expense (children override this)
-    protected String getDetail() {
-        return "";
-    }
-
-    // First line of a CSV report, matching toCsvRow()
-    public static String csvHeader() {
-        return "id,username,amount,date,category,note,type,detail";
-    }
-
-    public abstract String getDescription();
 
     public abstract String toFileString();
 
+    // Replaces characters that would break the saved line format.
     protected String cleanFileField(String value) {
         if (value == null) {
             return "";
@@ -104,16 +75,4 @@ public abstract class Transaction implements Exportable {
         return value.replace("|", "/").replace("\n", " ").replace("\r", " ");
     }
 
-    protected String csv(String value) {
-        if (value == null) {
-            value = "";
-        }
-        return "\"" + value.replace("\"", "\"\"") + "\"";
-    }
-
-    @Override
-    public String toCsvRow() {
-        return csv(id) + "," + csv(username) + "," + amount + "," + date + ","
-                + csv(category) + "," + csv(note) + "," + getType() + "," + csv(getDetail());
-    }
 }

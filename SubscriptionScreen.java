@@ -24,6 +24,10 @@ import javax.swing.table.DefaultTableModel;
 // Lets the user add, change and delete subscriptions, see what is due soon and mark a bill as paid.
 public class SubscriptionScreen extends Screen {
 
+// Reads and checks the form. With "existing" it builds a copy that keeps its id; otherwise a new one.
+
+// A category typed with Custom... joins the saved list of expense categories
+
     private static final String[] COLUMNS =
             {"Name", "Price", "Category", "Billing", "Next due", "Yearly cost", "Status"};
     private static final int STATUS_COLUMN = 6;
@@ -42,7 +46,7 @@ public class SubscriptionScreen extends Screen {
     private final JTextField priceField = new JTextField();
     private final ChoiceField categoryBox = new ChoiceField();
     private final JComboBox<BillingCycle> cycleBox = new JComboBox<>(BillingCycle.values());
-    private final JTextField dueField = new DateField(false);
+    private final DateField dueField = new DateField(false);
     private final JLabel totalLabel = new JLabel(" ");
 
     // The subscriptions shown in the table, in the same order as its rows
@@ -135,7 +139,113 @@ public class SubscriptionScreen extends Screen {
         closeForm();
     }
 
-    // ---------- showing the data ----------
+    // Chooses the status text shown for a subscription.
+    private static String statusOf(Subscription s, LocalDate today) {
+        if (s.isPaid()) {
+            return "Paid";
+        }
+        if (s.isOverdue(today)) {
+            return "Overdue";
+        }
+        if (s.isDueSoon(today, SubscriptionManager.DUE_SOON_DAYS)) {
+            return "Due soon";
+        }
+        return "Due";
+    }
+
+    // Copies the selected subscription into the form.
+    private void fillFormFromSelection() {
+        Subscription s = selected();
+        if (s == null) {
+            if (editing) {
+                closeForm();
+            }
+            return;
+        }
+        boolean adding = formPanel.isVisible() && !editing;
+        nameField.setText(s.getName());
+        priceField.setText(String.valueOf(s.getPrice()));
+        categoryBox.setValue(s.getCategory());
+        cycleBox.setSelectedItem(s.getCycle());
+        dueField.setText(s.getNextDueDate().toString());
+        editing = !adding;
+        showForm();
+    }
+
+    // Returns the subscription selected in the table.
+    private Subscription selected() {
+        int row = table.getSelectedRow();
+        if (row < 0 || row >= rows.size()) {
+            return null;
+        }
+        return rows.get(row);
+    }
+
+    // Clears the form and restores its default values.
+    private void resetFields() {
+        nameField.setText("");
+        priceField.setText("");
+        categoryBox.clear();
+        cycleBox.setSelectedItem(BillingCycle.MONTHLY);
+        dueField.setText(LocalDate.now().toString());
+    }
+
+    // Shows the buttons for adding or editing.
+    private void showForm() {
+        openButton.setVisible(false);
+        addButton.setVisible(!editing);
+        updateButton.setVisible(editing);
+        deleteButton.setVisible(editing);
+        Subscription selectedSubscription = selected();
+        payButton.setVisible(editing && selectedSubscription != null && !selectedSubscription.isPaid());
+        cancelButton.setVisible(true);
+        formPanel.setVisible(true);
+        revalidate();
+        repaint();
+    }
+
+    // Validates the fields and builds a subscription object.
+    private Subscription readForm(Subscription existing) throws InvalidAmountException {
+        String name = nameField.getText().trim();
+        if (name.isEmpty()) {
+            throw new IllegalArgumentException("Name cannot be empty.");
+        }
+        double price;
+        try {
+            price = Double.parseDouble(priceField.getText().trim());
+        } catch (NumberFormatException e) {
+            throw new InvalidAmountException("Price must be a number above zero.");
+        }
+        String category = categoryBox.getValue();
+        if (category.isEmpty()) {
+            throw new IllegalArgumentException("Choose a category, or pick Custom... and type one.");
+        }
+        BillingCycle cycle = (BillingCycle) cycleBox.getSelectedItem();
+        LocalDate due;
+        try {
+            due = LocalDate.parse(dueField.getText().trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("Enter the date as yyyy-mm-dd, for example 2026-03-15.");
+        }
+        return new Subscription(username, name, price, category, cycle, due);
+    }
+
+    // Saves a newly typed category for later use.
+    private void rememberCustomCategory() {
+        if (categoryBox.isCustom()) {
+            categories.addCategory(username, categoryBox.getValue(), true);
+        }
+    }
+
+    // Refreshes the screen and saves after a subscription change.
+    private void changed() {
+        refresh();
+        if (onDataChanged != null) {
+            onDataChanged.run();
+        }
+    }
+
+// ---------- showing the data ----------
 
     @Override
     public void refresh() {
@@ -171,46 +281,7 @@ public class SubscriptionScreen extends Screen {
         }
     }
 
-    private static String statusOf(Subscription s, LocalDate today) {
-        if (s.isPaid()) {
-            return "Paid";
-        }
-        if (s.isOverdue(today)) {
-            return "Overdue";
-        }
-        if (s.isDueSoon(today, SubscriptionManager.DUE_SOON_DAYS)) {
-            return "Due soon";
-        }
-        return "Due";
-    }
-
-    private void fillFormFromSelection() {
-        Subscription s = selected();
-        if (s == null) {
-            if (editing) {
-                closeForm();
-            }
-            return;
-        }
-        boolean adding = formPanel.isVisible() && !editing;
-        nameField.setText(s.getName());
-        priceField.setText(String.valueOf(s.getPrice()));
-        categoryBox.setValue(s.getCategory());
-        cycleBox.setSelectedItem(s.getCycle());
-        dueField.setText(s.getNextDueDate().toString());
-        editing = !adding;
-        showForm();
-    }
-
-    private Subscription selected() {
-        int row = table.getSelectedRow();
-        if (row < 0 || row >= rows.size()) {
-            return null;
-        }
-        return rows.get(row);
-    }
-
-    // ---------- buttons ----------
+// ---------- buttons ----------
 
     void onAdd() {
         try {
@@ -305,70 +376,9 @@ public class SubscriptionScreen extends Screen {
         repaint();
     }
 
-    private void resetFields() {
-        nameField.setText("");
-        priceField.setText("");
-        categoryBox.clear();
-        cycleBox.setSelectedItem(BillingCycle.MONTHLY);
-        dueField.setText(LocalDate.now().toString());
-    }
+// ---------- helpers ----------
 
-    private void showForm() {
-        openButton.setVisible(false);
-        addButton.setVisible(!editing);
-        updateButton.setVisible(editing);
-        deleteButton.setVisible(editing);
-        Subscription selectedSubscription = selected();
-        payButton.setVisible(editing && selectedSubscription != null && !selectedSubscription.isPaid());
-        cancelButton.setVisible(true);
-        formPanel.setVisible(true);
-        revalidate();
-        repaint();
-    }
-
-    // ---------- helpers ----------
-
-    // Reads and checks the form. With "existing" it builds a copy that keeps its id; otherwise a new one.
-    private Subscription readForm(Subscription existing) throws InvalidAmountException {
-        String name = nameField.getText().trim();
-        if (name.isEmpty()) {
-            throw new IllegalArgumentException("Name cannot be empty.");
-        }
-        double price;
-        try {
-            price = Double.parseDouble(priceField.getText().trim());
-        } catch (NumberFormatException e) {
-            throw new InvalidAmountException("Price must be a number above zero.");
-        }
-        String category = categoryBox.getValue();
-        if (category.isEmpty()) {
-            throw new IllegalArgumentException("Choose a category, or pick Custom... and type one.");
-        }
-        BillingCycle cycle = (BillingCycle) cycleBox.getSelectedItem();
-        LocalDate due;
-        try {
-            due = LocalDate.parse(dueField.getText().trim());
-        } catch (DateTimeParseException e) {
-            throw new IllegalArgumentException("Enter the date as yyyy-mm-dd, for example 2026-03-15.");
-        }
-        return new Subscription(username, name, price, category, cycle, due);
-    }
-
-    // A category typed with Custom... joins the saved list of expense categories
-    private void rememberCustomCategory() {
-        if (categoryBox.isCustom()) {
-            categories.addCategory(username, categoryBox.getValue(), true);
-        }
-    }
-
-    private void changed() {
-        refresh();
-        if (onDataChanged != null) {
-            onDataChanged.run();
-        }
-    }
-
-    // These prompts are overridable so screen tests can run without dialogs.
+// These prompts are overridable so screen tests can run without dialogs.
 
     protected boolean confirm(String message) {
         return JOptionPane.showConfirmDialog(this, message, getTitle(),

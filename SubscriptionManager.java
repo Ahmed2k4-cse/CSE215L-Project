@@ -4,19 +4,40 @@ import java.util.Comparator;
 import java.util.List;
 
 public class SubscriptionManager {
-    // A subscription counts as "due soon" if it falls within this many days (overdue ones are included too).
-    public static final int DUE_SOON_DAYS = 7;
+
+public static final int DUE_SOON_DAYS = 7;
 
     private final ArrayList<Subscription> subscriptions = new ArrayList<>();
+    private int nextSerialNumber = 1;
 
+    // Moves the next ID past a saved numeric ID.
+    private void updateNextSerialNumber(String id) {
+        try {
+            int number = Integer.parseInt(id);
+            if (number >= nextSerialNumber && number < Integer.MAX_VALUE) {
+                nextSerialNumber = number + 1;
+            }
+        } catch (NumberFormatException e) {
+            
+        }
+    }
+
+    // Assigns an ID if needed, then stores the subscription.
     public void add(Subscription s) {
         if (s == null) {
             throw new IllegalArgumentException("Subscription is required.");
+        }
+        if (s.getId() == null || s.getId().isBlank()) {
+            while (findById(String.valueOf(nextSerialNumber)) != null) {
+                nextSerialNumber++;
+            }
+            s.setId(String.valueOf(nextSerialNumber));
         }
         if (findById(s.getId()) != null) {
             throw new IllegalArgumentException("A subscription with this id already exists.");
         }
         subscriptions.add(s);
+        updateNextSerialNumber(s.getId());
     }
 
     // Replaces the stored subscription that has the same id. Returns false if there is none.
@@ -33,6 +54,7 @@ public class SubscriptionManager {
         return false;
     }
 
+    // Removes the subscription with the given ID.
     public boolean remove(String id) {
         Subscription existing = findById(id);
         if (existing == null) {
@@ -42,6 +64,7 @@ public class SubscriptionManager {
         return true;
     }
 
+    // Finds a subscription by its ID.
     public Subscription findById(String id) {
         for (Subscription s : subscriptions) {
             if (s.getId().equals(id)) {
@@ -103,8 +126,18 @@ public class SubscriptionManager {
         return new ArrayList<>(subscriptions);
     }
 
+    // Replaces subscriptions and restores the next ID.
     public void setSubscriptions(List<Subscription> list) {
         subscriptions.clear();
-        subscriptions.addAll(list);
+        if (list != null) {
+            subscriptions.addAll(list);
+        }
+        nextSerialNumber = 1;
+        for (Subscription s : subscriptions) {
+            if (s != null) {
+                updateNextSerialNumber(s.getId());
+            }
+        }
     }
+
 }

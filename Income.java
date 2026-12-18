@@ -13,23 +13,9 @@ public class Income extends Transaction {
         return source;
     }
 
-    public void setSource(String source) {
-        this.source = source == null ? "" : source;
-    }
-
-    @Override
-    protected String getDetail() {
-        return source;
-    }
-
     @Override
     public String getType() {
         return "INCOME";
-    }
-
-    @Override
-    public String getDescription() {
-        return "Income: " + getAmount() + " from " + source + " (" + getCategory() + ")";
     }
 
     @Override

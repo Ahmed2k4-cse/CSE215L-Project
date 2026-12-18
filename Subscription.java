@@ -1,11 +1,11 @@
 import java.time.format.DateTimeParseException;
 import java.time.LocalDate;
-import java.util.UUID;
 
 public class Subscription implements Renewable {
+
     private static final String SEPARATOR = "|";
 
-    private final String id;
+    private String id;
     private final String username;
     private String name;
     private double price;
@@ -16,13 +16,14 @@ public class Subscription implements Renewable {
 
     public Subscription(String username, String name, double price, String category,
                         BillingCycle cycle, LocalDate nextDueDate) throws InvalidAmountException {
-        this(UUID.randomUUID().toString(), username, name, price, category, cycle, nextDueDate, false);
+        this("", username, name, price, category, cycle, nextDueDate, false);
     }
 
-    // Used by the public constructor and by fromFileString, so a loaded subscription keeps its id and paid state.
     private Subscription(String id, String username, String name, double price, String category,
                          BillingCycle cycle, LocalDate nextDueDate, boolean paid) throws InvalidAmountException {
-        checkText(id, "Id");
+        if (id == null) {
+            throw new IllegalArgumentException("Id cannot be null.");
+        }
         checkText(username, "Username");
         checkText(name, "Name");
         checkText(category, "Category");
@@ -39,6 +40,7 @@ public class Subscription implements Renewable {
         this.paid = paid;
     }
 
+    // Checks required text and rejects the file separator.
     private static void checkText(String value, String label) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(label + " cannot be empty.");
@@ -48,20 +50,27 @@ public class Subscription implements Renewable {
         }
     }
 
+    // Rejects a missing required value.
     private static void checkNotNull(Object value, String label) {
         if (value == null) {
             throw new IllegalArgumentException(label + " is required.");
         }
     }
 
+    // Rejects a price that is not positive and finite.
     private static void checkPrice(double price) throws InvalidAmountException {
         if (Double.isNaN(price) || Double.isInfinite(price) || price <= 0) {
             throw new InvalidAmountException("Price must be a number greater than zero.");
         }
     }
 
-    public String getId() {
+public String getId() {
         return id;
+    }
+
+    public void setId(String id) {
+        checkText(id, "Id");
+        this.id = id;
     }
 
     public String getUsername() {
@@ -117,10 +126,12 @@ public class Subscription implements Renewable {
         return paid;
     }
 
+    // Marks the current billing period as paid.
     public void markPaid() {
         paid = true;
     }
 
+    // Clears the paid flag for the next billing period.
     public void clearPaid() {
         paid = false;
     }
@@ -132,6 +143,7 @@ public class Subscription implements Renewable {
 
     // True from today up to and including today + days. Overdue bills are not "due soon".
     @Override
+    // Checks whether the due date falls within the requested range.
     public boolean isDueSoon(LocalDate today, int days) {
         if (days < 0) {
             throw new IllegalArgumentException("Days cannot be negative.");
@@ -145,6 +157,7 @@ public class Subscription implements Renewable {
 
     // Moves the due date forward by one billing cycle.
     @Override
+    // Moves the due date forward by one billing cycle.
     public void renew() {
         switch (cycle) {
             case WEEKLY:
@@ -159,11 +172,13 @@ public class Subscription implements Renewable {
         }
     }
 
+    // Converts this subscription into one saved text line.
     public String toFileString() {
         return id + SEPARATOR + username + SEPARATOR + name + SEPARATOR + price + SEPARATOR
                 + category + SEPARATOR + cycle + SEPARATOR + nextDueDate + SEPARATOR + paid;
     }
 
+    // Builds a subscription from one saved text line.
     public static Subscription fromFileString(String line) {
         if (line == null) {
             throw new IllegalArgumentException("Subscription line is missing.");

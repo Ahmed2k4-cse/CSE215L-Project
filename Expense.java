@@ -13,23 +13,9 @@ public class Expense extends Transaction {
         return paymentMethod;
     }
 
-    public void setPaymentMethod(String method) {
-        this.paymentMethod = method == null ? "" : method;
-    }
-
-    @Override
-    protected String getDetail() {
-        return paymentMethod;
-    }
-
     @Override
     public String getType() {
         return "EXPENSE";
-    }
-
-    @Override
-    public String getDescription() {
-        return "Expense: " + getAmount() + " paid by " + paymentMethod + " (" + getCategory() + ")";
     }
 
     @Override

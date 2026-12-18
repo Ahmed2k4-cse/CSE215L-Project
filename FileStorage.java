@@ -1,4 +1,5 @@
 import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
@@ -7,7 +8,6 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
-
 
 // Reads and writes text files in the application data folder.
 public class FileStorage {
@@ -61,12 +61,13 @@ public class FileStorage {
 
         File tempFile = new File(directory, fileName + ".tmp");
 
-        // Replace the old file with the new file
-        try (FileWriter writer = new FileWriter(tempFile)) {
+        // Writes to temporary file
+        try (BufferedWriter writer =
+        new BufferedWriter(new FileWriter(tempFile))) {
 
             for (String line : lines) {
                 writer.write(line);
-                writer.write(System.lineSeparator());
+                writer.newLine();
             }
 
         } catch (IOException e) {
@@ -87,11 +88,4 @@ public class FileStorage {
         }
     }
 
-    // Checks whether the named file is present.
-    public boolean exists(String fileName) {
-
-        File file = new File(folder, fileName);
-
-        return file.exists();
-    }
 }

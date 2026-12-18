@@ -8,6 +8,7 @@ import javax.swing.JTextField;
 
 // Creates an account or returns to the login screen.
 public class RegisterScreen extends Screen implements ActionListener {
+
     private final AccountManager accounts;
     private final Runnable onDone;
     private final JTextField usernameField;
@@ -38,21 +39,7 @@ public class RegisterScreen extends Screen implements ActionListener {
         refresh();
     }
 
-    @Override
-    public void actionPerformed(ActionEvent event) {
-        if (event.getSource() == createButton) {
-            onCreate();
-        } else if (event.getSource() == backButton && onDone != null) {
-            onDone.run();
-        }
-    }
-
-    @Override
-    public void refresh() {
-        usernameField.setText("");
-        passwordField.setText("");
-    }
-
+    // Checks the registration fields and creates the account.
     private void onCreate() {
         String username = usernameField.getText();
         String password = new String(passwordField.getPassword());
@@ -67,4 +54,20 @@ public class RegisterScreen extends Screen implements ActionListener {
             showError(e.getMessage());
         }
     }
+
+@Override
+    public void actionPerformed(ActionEvent event) {
+        if (event.getSource() == createButton) {
+            onCreate();
+        } else if (event.getSource() == backButton && onDone != null) {
+            onDone.run();
+        }
+    }
+
+    @Override
+    public void refresh() {
+        usernameField.setText("");
+        passwordField.setText("");
+    }
+
 }

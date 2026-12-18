@@ -1,15 +1,15 @@
-INCOME|54faafaf-6d77-4fd3-ae42-b43fe4ef690d|Safwan2k4|6000.0|2026-12-18|Salary||Employer
-INCOME|feb209d1-d355-42cd-a89a-62faf9e40f9b|Safwan2k4|12000.0|2026-12-18|Salary||Employer
-INCOME|32217aac-d0cf-4786-904c-4cff078877b9|Safwan2k4|3500.0|2026-12-18|Salary||Employer
-INCOME|0fdde088-4917-4694-8dcd-05d121089611|Safwan2k4|10000.0|2026-12-18|Salary||Employer
-INCOME|af9a6b74-1271-4995-a10b-114468b2773a|Safwan2k4|7000.0|2026-12-18|Salary||Tution
-EXPENSE|e865e8d6-94bc-43b8-8148-08f561704207|Safwan2k4|4000.0|2026-12-18|Stanley|Gift|Cash
-EXPENSE|7e5abf42-8526-437b-99c6-a4e489c98a70|Safwan2k4|6000.0|2026-12-18|Ukulele||Cash
-EXPENSE|f74ab8a8-5605-4dc3-906a-761bbe29c612|Safwan2k4|2000.0|2026-12-04|Random||Random
-INCOME|ca3fe5ee-caaf-41a6-aded-d46ad9769ddb|Safwan2k4|1000.0|2026-12-01|Misc||Misc
-INCOME|4ca2f8c4-02fc-47c7-9d93-e4fa8f9fd09e|Safwan2k4|3000.0|2026-12-18|Misc2||Misc2
-EXPENSE|365ca296-cdf1-4494-a647-228e66d5011c|Safwan2k4|2000.0|2026-12-04|Random||Random
-EXPENSE|f2f16eb3-31d6-4aa2-bab1-ad8cff176e40|Safwan2k4|2500.0|2026-12-19|PC parts||Cash
-EXPENSE|61ef897d-fc6e-4864-9696-81be01e21c80|Safwan2k4|2000.0|2026-12-18|Entertainment|Subscription: Netflix|Cash
-EXPENSE|e27669c2-d8f5-481f-b715-d4d1733605fc|Safwan2k4|2000.0|2026-12-18|Entertainment|Subscription: Netflix|Card
-EXPENSE|1821ea83-f315-4389-a156-59d0bb76b7f8|Safwan2k4|2000.0|2026-12-18|Entertainment|Subscription: Netflix|Cash
+INCOME|1|Safwan2k4|6000.0|2026-12-18|Salary||Employer
+INCOME|2|Safwan2k4|12000.0|2026-12-18|Salary||Employer
+INCOME|3|Safwan2k4|3500.0|2026-12-18|Salary||Employer
+INCOME|4|Safwan2k4|10000.0|2026-12-18|Salary||Employer
+INCOME|5|Safwan2k4|7000.0|2026-12-18|Salary||Tution
+EXPENSE|6|Safwan2k4|4000.0|2026-12-18|Stanley|Gift|Cash
+EXPENSE|7|Safwan2k4|6000.0|2026-12-18|Ukulele||Cash
+EXPENSE|8|Safwan2k4|2000.0|2026-12-04|Random||Random
+INCOME|9|Safwan2k4|1000.0|2026-12-01|Misc||Misc
+INCOME|10|Safwan2k4|3000.0|2026-12-18|Misc2||Misc2
+EXPENSE|11|Safwan2k4|2000.0|2026-12-04|Random||Random
+EXPENSE|12|Safwan2k4|2500.0|2026-12-19|PC parts||Cash
+EXPENSE|13|Safwan2k4|2000.0|2026-12-18|Entertainment|Subscription: Netflix|Cash
+EXPENSE|14|Safwan2k4|2000.0|2026-12-18|Entertainment|Subscription: Netflix|Card
+EXPENSE|15|Safwan2k4|2000.0|2026-12-18|Entertainment|Subscription: Netflix|Cash

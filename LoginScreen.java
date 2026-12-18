@@ -8,6 +8,7 @@ import javax.swing.JTextField;
 
 // Lets the user sign in or open the registration screen.
 public class LoginScreen extends Screen implements ActionListener {
+
     private final AccountManager accounts;
     private final Runnable onSuccess;
     private final Runnable onRegister;
@@ -40,7 +41,22 @@ public class LoginScreen extends Screen implements ActionListener {
         refresh();
     }
 
-    @Override
+    // Checks the entered credentials and handles the login result.
+    private void onLogin() {
+        String username = usernameField.getText();
+        String password = new String(passwordField.getPassword());
+
+        try {
+            accounts.login(username, password);
+            if (onSuccess != null) {
+                onSuccess.run();
+            }
+        } catch (LoginFailedException e) {
+            showError("Incorrect username or password.");
+        }
+    }
+
+@Override
     public void actionPerformed(ActionEvent event) {
         if (event.getSource() == loginButton) {
             onLogin();
@@ -55,17 +71,4 @@ public class LoginScreen extends Screen implements ActionListener {
         passwordField.setText("");
     }
 
-    private void onLogin() {
-        String username = usernameField.getText();
-        String password = new String(passwordField.getPassword());
-
-        try {
-            accounts.login(username, password);
-            if (onSuccess != null) {
-                onSuccess.run();
-            }
-        } catch (LoginFailedException e) {
-            showError("Incorrect username or password.");
-        }
-    }
 }

@@ -15,7 +15,9 @@ import javax.swing.KeyStroke;
 // Choosing Custom... turns the dropdown into a typeable field; Esc in that field turns it back.
 public class ChoiceField extends JPanel {
 
-    public static final String CUSTOM_LABEL = "Custom...";
+// Shows the dropdown with this value chosen (or nothing chosen if it is not in the list)
+
+public static final String CUSTOM_LABEL = "Custom...";
     private static final String LIST_CARD = "list";
     private static final String TEXT_CARD = "text";
 
@@ -33,7 +35,71 @@ public class ChoiceField extends JPanel {
         this(true);
     }
 
-    // With allowCustom false the dropdown has only the fixed choices (no Custom... choice)
+    // Switches to custom text entry when Custom is selected.
+    private void onComboChanged() {
+        if (loading) {
+            return;
+        }
+        Object item = combo.getSelectedItem();
+        if (CUSTOM_LABEL.equals(item)) {
+            showText("", true);
+        } else {
+            lastChoice = item == null ? "" : item.toString();
+        }
+    }
+
+    // Rebuilds the dropdown from the current options.
+    private void fillCombo() {
+        loading = true;
+        try {
+            combo.removeAllItems();
+            for (String o : options) {
+                combo.addItem(o);
+            }
+            if (allowCustom) {
+                combo.addItem(CUSTOM_LABEL);
+            }
+            combo.setSelectedIndex(-1);
+        } finally {
+            loading = false;
+        }
+    }
+
+    // Displays the dropdown and selects a matching option.
+    private void showList(String value) {
+        custom = false;
+        int index = value == null ? -1 : indexOf(value);
+        loading = true;
+        try {
+            combo.setSelectedIndex(index);
+        } finally {
+            loading = false;
+        }
+        lastChoice = index < 0 ? "" : options.get(index);
+        cards.show(this, LIST_CARD);
+    }
+
+    // Displays the custom text field.
+    private void showText(String value, boolean focus) {
+        custom = true;
+        text.setText(value);
+        cards.show(this, TEXT_CARD);
+        if (focus) {
+            text.requestFocusInWindow();
+        }
+    }
+
+    // Finds an option without regard to letter case.
+    private int indexOf(String value) {
+        for (int i = 0; i < options.size(); i++) {
+            if (options.get(i).equalsIgnoreCase(value.trim())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+// With allowCustom false the dropdown has only the fixed choices (no Custom... choice)
     public ChoiceField(boolean allowCustom) {
         this.allowCustom = allowCustom;
         setLayout(cards);
@@ -116,69 +182,6 @@ public class ChoiceField extends JPanel {
         showList(lastChoice);
     }
 
-    public List<String> getOptions() {
-        return new ArrayList<>(options);
-    }
-
     // ---------- inside ----------
 
-    private void onComboChanged() {
-        if (loading) {
-            return;
-        }
-        Object item = combo.getSelectedItem();
-        if (CUSTOM_LABEL.equals(item)) {
-            showText("", true);
-        } else {
-            lastChoice = item == null ? "" : item.toString();
-        }
-    }
-
-    private void fillCombo() {
-        loading = true;
-        try {
-            combo.removeAllItems();
-            for (String o : options) {
-                combo.addItem(o);
-            }
-            if (allowCustom) {
-                combo.addItem(CUSTOM_LABEL);
-            }
-            combo.setSelectedIndex(-1);
-        } finally {
-            loading = false;
-        }
-    }
-
-    // Shows the dropdown with this value chosen (or nothing chosen if it is not in the list)
-    private void showList(String value) {
-        custom = false;
-        int index = value == null ? -1 : indexOf(value);
-        loading = true;
-        try {
-            combo.setSelectedIndex(index);
-        } finally {
-            loading = false;
-        }
-        lastChoice = index < 0 ? "" : options.get(index);
-        cards.show(this, LIST_CARD);
-    }
-
-    private void showText(String value, boolean focus) {
-        custom = true;
-        text.setText(value);
-        cards.show(this, TEXT_CARD);
-        if (focus) {
-            text.requestFocusInWindow();
-        }
-    }
-
-    private int indexOf(String value) {
-        for (int i = 0; i < options.size(); i++) {
-            if (options.get(i).equalsIgnoreCase(value.trim())) {
-                return i;
-            }
-        }
-        return -1;
-    }
 }

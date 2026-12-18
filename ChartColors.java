@@ -2,6 +2,7 @@ import java.awt.Color;
 
 // One shared palette, so the pie and bar charts use the same colour for the same position.
 public final class ChartColors {
+
     private static final Color[] PALETTE = {
         new Color(0x2E86DE), // blue
         new Color(0xF39C12), // orange
@@ -18,11 +19,9 @@ public final class ChartColors {
     private ChartColors() {
     }
 
+    // Returns a palette color, cycling when the index is larger than the palette.
     public static Color get(int index) {
         return PALETTE[Math.floorMod(index, PALETTE.length)];
     }
 
-    public static int count() {
-        return PALETTE.length;
-    }
 }

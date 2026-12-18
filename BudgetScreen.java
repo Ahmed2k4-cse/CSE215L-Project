@@ -22,6 +22,8 @@ import javax.swing.table.DefaultTableModel;
 // Lets the user set a monthly spending limit for a category and see how much of it is used.
 public class BudgetScreen extends Screen {
 
+// "Food" and "food" are the same category
+
     private static final String[] COLUMNS =
             {"Category", "Limit", "Spent this month", "Remaining", "Used", "Status"};
     private static final int STATUS_COLUMN = 5;
@@ -112,7 +114,96 @@ public class BudgetScreen extends Screen {
         closeForm();
     }
 
-    // ---------- showing the data ----------
+    // Calculates how much of a budget limit has been used.
+    private double percentOf(Budget b, Map<String, Double> spending) {
+        return budgets.getPercentUsed(spentIn(spending, b.getCategory()), b.getLimit());
+    }
+
+    // Finds spending for a category without case sensitivity.
+    private static double spentIn(Map<String, Double> spending, String category) {
+        double sum = 0;
+        for (Map.Entry<String, Double> e : spending.entrySet()) {
+            if (e.getKey().equalsIgnoreCase(category)) {
+                sum += e.getValue();
+            }
+        }
+        return sum;
+    }
+
+    // Turns a budget status into text for the table.
+    private static String statusText(BudgetStatus status) {
+        switch (status) {
+            case EXCEEDED:
+                return "Exceeded";
+            case NEARLY_USED:
+                return "Nearly used";
+            default:
+                return "Safe";
+        }
+    }
+
+    // Copies the selected budget into the form.
+    private void fillFormFromSelection() {
+        Budget b = selected();
+        if (b == null) {
+            if (editing) {
+                closeForm();
+            }
+            return;
+        }
+        boolean adding = formPanel.isVisible() && !editing;
+        categoryBox.setValue(b.getCategory());
+        limitField.setText(String.valueOf(b.getLimit()));
+        editing = !adding;
+        showForm();
+    }
+
+    // Returns the budget selected in the table.
+    private Budget selected() {
+        int row = table.getSelectedRow();
+        if (row < 0 || row >= rows.size()) {
+            return null;
+        }
+        return rows.get(row);
+    }
+
+    // Clears the form and restores its default values.
+    private void resetFields() {
+        categoryBox.clear();
+        limitField.setText("");
+    }
+
+    // Shows the controls appropriate to the current form mode.
+    private void showForm() {
+        openButton.setVisible(false);
+        submitButton.setText(editing ? "Update" : "Add");
+        submitButton.setVisible(true);
+        removeButton.setVisible(editing);
+        cancelButton.setVisible(true);
+        formPanel.setVisible(true);
+        revalidate();
+        repaint();
+    }
+
+    // Checks whether this user already has a budget for the category.
+    private boolean hasBudget(String category) {
+        for (Budget b : budgets.getBudgetsFor(username)) {
+            if (b.getCategory().equalsIgnoreCase(category)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Refreshes the screen and saves after a budget change.
+    private void changed() {
+        refresh();
+        if (onDataChanged != null) {
+            onDataChanged.run();
+        }
+    }
+
+// ---------- showing the data ----------
 
     @Override
     public void refresh() {
@@ -146,56 +237,7 @@ public class BudgetScreen extends Screen {
         }
     }
 
-    private double percentOf(Budget b, Map<String, Double> spending) {
-        return budgets.getPercentUsed(spentIn(spending, b.getCategory()), b.getLimit());
-    }
-
-    // "Food" and "food" are the same category
-    private static double spentIn(Map<String, Double> spending, String category) {
-        double sum = 0;
-        for (Map.Entry<String, Double> e : spending.entrySet()) {
-            if (e.getKey().equalsIgnoreCase(category)) {
-                sum += e.getValue();
-            }
-        }
-        return sum;
-    }
-
-    private static String statusText(BudgetStatus status) {
-        switch (status) {
-            case EXCEEDED:
-                return "Exceeded";
-            case NEARLY_USED:
-                return "Nearly used";
-            default:
-                return "Safe";
-        }
-    }
-
-    private void fillFormFromSelection() {
-        Budget b = selected();
-        if (b == null) {
-            if (editing) {
-                closeForm();
-            }
-            return;
-        }
-        boolean adding = formPanel.isVisible() && !editing;
-        categoryBox.setValue(b.getCategory());
-        limitField.setText(String.valueOf(b.getLimit()));
-        editing = !adding;
-        showForm();
-    }
-
-    private Budget selected() {
-        int row = table.getSelectedRow();
-        if (row < 0 || row >= rows.size()) {
-            return null;
-        }
-        return rows.get(row);
-    }
-
-    // ---------- buttons ----------
+// ---------- buttons ----------
 
     // Adds a new budget, or changes the limit when this category already has one
     void onSet() {
@@ -274,41 +316,9 @@ public class BudgetScreen extends Screen {
         repaint();
     }
 
-    private void resetFields() {
-        categoryBox.clear();
-        limitField.setText("");
-    }
+// ---------- helpers ----------
 
-    private void showForm() {
-        openButton.setVisible(false);
-        submitButton.setText(editing ? "Update" : "Add");
-        submitButton.setVisible(true);
-        removeButton.setVisible(editing);
-        cancelButton.setVisible(true);
-        formPanel.setVisible(true);
-        revalidate();
-        repaint();
-    }
-
-    // ---------- helpers ----------
-
-    private boolean hasBudget(String category) {
-        for (Budget b : budgets.getBudgetsFor(username)) {
-            if (b.getCategory().equalsIgnoreCase(category)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private void changed() {
-        refresh();
-        if (onDataChanged != null) {
-            onDataChanged.run();
-        }
-    }
-
-    // Overridable so screen tests can avoid opening a dialog.
+// Overridable so screen tests can avoid opening a dialog.
     protected boolean confirm(String message) {
         return JOptionPane.showConfirmDialog(this, message, getTitle(),
                 JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;

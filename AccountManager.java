@@ -1,10 +1,12 @@
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
 
 // Handles account creation, sign-in, and saved account records.
 public class AccountManager {
+
+    // Applies the rules for a new username and password.
+
+// Writes the current account list to disk.
 
     private ArrayList<User> users;
     private User currentUser;
@@ -21,86 +23,7 @@ public class AccountManager {
         loadUsers();
     }
 
-    // Validates and saves a new account.
-    public User register(String user, String password)
-            throws InvalidInputException,
-                   DuplicateUsernameException,
-                   DataFileException {
-
-        validate(user, password);
-
-        if (isUsernameTaken(user)) {
-            throw new DuplicateUsernameException(
-                    "Username is already taken.");
-        }
-
-        User newUser = new User(user, hash(password));
-
-        users.add(newUser);
-
-        try {
-            saveUsers();
-        } catch (DataFileException e) {
-            // The account was not saved, so do not keep it in memory either
-            users.remove(newUser);
-            throw e;
-        }
-
-        return newUser;
-    }
-
-    // Signs in the matching account.
-    public User login(String user, String password)
-            throws LoginFailedException {
-
-        if (user == null || password == null) {
-            throw new LoginFailedException(
-                    "Wrong username or password.");
-        }
-
-        String enteredHash = hash(password);
-
-        for (int i = 0; i < users.size(); i++) {
-
-            User account = users.get(i);
-
-            if (account.getUsername().equalsIgnoreCase(user)
-                    && account.getPasswordHash().equals(enteredHash)) {
-
-                currentUser = account;
-
-                return account;
-            }
-        }
-
-        throw new LoginFailedException(
-                "Wrong username or password.");
-    }
-
-    // Signs out the current account.
-    public void logout() {
-        currentUser = null;
-    }
-
-    // Returns the account that is currently signed in.
-    public User getCurrentUser() {
-        return currentUser;
-    }
-
-    // Checks usernames without regard to capitalization.
-    public boolean isUsernameTaken(String user) {
-
-        for (User account : users) {
-
-            if (account.getUsername().equalsIgnoreCase(user)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    // Applies the rules for a new username and password.
+    // Checks the username and password rules.
     private void validate(String user, String password)
             throws InvalidInputException {
 
@@ -136,39 +59,97 @@ public class AccountManager {
         }
     }
 
-    // Hashes the password before it is stored.
-    private String hash(String password) {
+    // Writes the account list to the accounts file.
+    private void saveUsers() throws DataFileException {
 
-        try {
+        ArrayList<String> lines = new ArrayList<>();
 
-            MessageDigest md =
-                    MessageDigest.getInstance("SHA-256");
+        for (User account : users) {
 
-            byte[] result = md.digest(password.getBytes());
-
-            StringBuilder hex = new StringBuilder();
-
-            for (byte b : result) {
-
-                String value = Integer.toHexString(b & 0xff);
-
-                if (value.length() == 1) {
-                    hex.append("0");
-                }
-
-                hex.append(value);
-            }
-
-            return hex.toString();
-
-        } catch (NoSuchAlgorithmException e) {
-
-            throw new IllegalStateException(
-                    "SHA-256 is not available.");
+            lines.add(account.toFileString());
         }
+
+        storage.writeLines("accounts.txt", lines);
     }
 
-    // Reads saved accounts into memory.
+// Validates and saves a new account.
+    public User register(String user, String password)
+            throws InvalidInputException,
+                   DuplicateUsernameException,
+                   DataFileException {
+
+        validate(user, password);
+
+        if (isUsernameTaken(user)) {
+            throw new DuplicateUsernameException(
+                    "Username is already taken.");
+        }
+
+        User newUser = new User(user, password);
+
+        users.add(newUser);
+
+        try {
+            saveUsers();
+        } catch (DataFileException e) {
+            // The account was not saved, so do not keep it in memory either
+            users.remove(newUser);
+            throw e;
+        }
+
+        return newUser;
+    }
+
+    // Signs in the matching account.
+    public User login(String user, String password)
+            throws LoginFailedException {
+
+        if (user == null || password == null) {
+            throw new LoginFailedException(
+                    "Wrong username or password.");
+        }
+
+        for (int i = 0; i < users.size(); i++) {
+
+            User account = users.get(i);
+
+            if (account.getUsername().equalsIgnoreCase(user)
+                    && account.getPassword().equals(password)) {
+
+                currentUser = account;
+
+                return account;
+            }
+        }
+
+        throw new LoginFailedException(
+                "Wrong username or password.");
+    }
+
+    // Signs out the current account.
+    public void logout() {
+        currentUser = null;
+    }
+
+    // Returns the account that is currently signed in.
+    public User getCurrentUser() {
+        return currentUser;
+    }
+
+    // Checks usernames without regard to capitalization.
+    public boolean isUsernameTaken(String user) {
+
+        for (User account : users) {
+
+            if (account.getUsername().equalsIgnoreCase(user)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+// Reads saved accounts into memory.
     public void loadUsers() throws DataFileException {
 
         ArrayList<User> loaded = new ArrayList<>();
@@ -198,16 +179,4 @@ public class AccountManager {
         users = loaded;
     }
 
-    // Writes the current account list to disk.
-    private void saveUsers() throws DataFileException {
-
-        ArrayList<String> lines = new ArrayList<>();
-
-        for (User account : users) {
-
-            lines.add(account.toFileString());
-        }
-
-        storage.writeLines("accounts.txt", lines);
-    }
 }
