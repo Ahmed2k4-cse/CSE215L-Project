@@ -5,8 +5,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+// Stores transactions and provides user-specific searches and totals.
 public class TransactionManager {
-    private ArrayList<Transaction> transactions;
+    private final ArrayList<Transaction> transactions;
 
     public TransactionManager() {
         transactions = new ArrayList<>();

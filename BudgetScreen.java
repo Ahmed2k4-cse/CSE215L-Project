@@ -48,7 +48,7 @@ public class BudgetScreen extends Screen {
     private final JButton cancelButton = new JButton("Cancel");
     private boolean editing = false;
 
-    // onDataChanged is called after every change so the program can save (it may be null)
+    // Run this callback after a successful change so the app can save.
     public BudgetScreen(String username, BudgetManager budgets, TransactionManager transactions,
                         CategoryManager categories, Runnable onDataChanged) {
         super("Budgets");
@@ -308,7 +308,7 @@ public class BudgetScreen extends Screen {
         }
     }
 
-    // This can be replaced in a test, so no popup window is needed
+    // Overridable so screen tests can avoid opening a dialog.
     protected boolean confirm(String message) {
         return JOptionPane.showConfirmDialog(this, message, getTitle(),
                 JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;

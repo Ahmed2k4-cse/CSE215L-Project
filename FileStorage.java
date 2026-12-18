@@ -1,27 +1,25 @@
-import java.io.File;
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-import java.io.FileWriter;
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.FileReader;
+import java.io.FileWriter;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
 
 
- 
- 
-
+// Reads and writes text files in the application data folder.
 public class FileStorage {
 
-    private String folder;
+    private final String folder;
 
-    // Constructor
+    // Uses this folder for all file operations.
     public FileStorage(String folder) {
         this.folder = folder;
     }
 
-    // Read information from a file
+    // Reads a file one line at a time.
     public List<String> readLines(String fileName)
             throws DataFileException {
 
@@ -49,7 +47,7 @@ public class FileStorage {
         }
     }
 
-    // Write information into a file
+    // Writes lines to a temporary file before replacing the saved file.
     public void writeLines(String fileName, List<String> lines)
             throws DataFileException {
 
@@ -63,7 +61,7 @@ public class FileStorage {
 
         File tempFile = new File(directory, fileName + ".tmp");
 
-        // Write information into temporary file
+        // Replace the old file with the new file
         try (FileWriter writer = new FileWriter(tempFile)) {
 
             for (String line : lines) {
@@ -89,7 +87,7 @@ public class FileStorage {
         }
     }
 
-    // Check whether a file exists
+    // Checks whether the named file is present.
     public boolean exists(String fileName) {
 
         File file = new File(folder, fileName);

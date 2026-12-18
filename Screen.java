@@ -1,18 +1,22 @@
-import javax.swing.JPanel;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
 
+// Common base for screens that refresh and show their own messages.
 public abstract class Screen extends JPanel {
-    private String title;
-    protected Screen (String title){
-        this.title=title;
-        
+    private final String title;
+
+    protected Screen(String title) {
+        this.title = title;
     }
-    public String getTitle(){
+
+    public String getTitle() {
         return title;
     }
-    public abstract void  refresh();//no body because every screen may need to refresh differently.
+
+    public abstract void refresh();
+
     protected void showError(String message) {
-        JOptionPane.showMessageDialog(//For example, if the user enters an incorrect password, the application can show an error message.
+        JOptionPane.showMessageDialog(
                 this,
                 message,
                 title,
@@ -28,5 +32,4 @@ public abstract class Screen extends JPanel {
                 JOptionPane.INFORMATION_MESSAGE
         );
     }
-    
 }

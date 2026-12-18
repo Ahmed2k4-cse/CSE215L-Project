@@ -1,15 +1,16 @@
-import java.util.ArrayList;
-import java.util.List;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.List;
 
+// Handles account creation, sign-in, and saved account records.
 public class AccountManager {
 
     private ArrayList<User> users;
     private User currentUser;
-    private FileStorage storage;
+    private final FileStorage storage;
 
-    // Constructor
+    // Loads saved accounts when the manager is created.
     public AccountManager(FileStorage storage)
             throws DataFileException {
 
@@ -20,7 +21,7 @@ public class AccountManager {
         loadUsers();
     }
 
-    // Register a new account
+    // Validates and saves a new account.
     public User register(String user, String password)
             throws InvalidInputException,
                    DuplicateUsernameException,
@@ -48,7 +49,7 @@ public class AccountManager {
         return newUser;
     }
 
-    // Login
+    // Signs in the matching account.
     public User login(String user, String password)
             throws LoginFailedException {
 
@@ -76,17 +77,17 @@ public class AccountManager {
                 "Wrong username or password.");
     }
 
-    // Logout
+    // Signs out the current account.
     public void logout() {
         currentUser = null;
     }
 
-    // Get current user
+    // Returns the account that is currently signed in.
     public User getCurrentUser() {
         return currentUser;
     }
 
-    // Check duplicate username
+    // Checks usernames without regard to capitalization.
     public boolean isUsernameTaken(String user) {
 
         for (User account : users) {
@@ -99,7 +100,7 @@ public class AccountManager {
         return false;
     }
 
-    // Validate username and password
+    // Applies the rules for a new username and password.
     private void validate(String user, String password)
             throws InvalidInputException {
 
@@ -135,7 +136,7 @@ public class AccountManager {
         }
     }
 
-    // Convert password into SHA-256 hash
+    // Hashes the password before it is stored.
     private String hash(String password) {
 
         try {
@@ -167,7 +168,7 @@ public class AccountManager {
         }
     }
 
-    // Load saved accounts
+    // Reads saved accounts into memory.
     public void loadUsers() throws DataFileException {
 
         ArrayList<User> loaded = new ArrayList<>();
@@ -197,7 +198,7 @@ public class AccountManager {
         users = loaded;
     }
 
-    // Save accounts
+    // Writes the current account list to disk.
     private void saveUsers() throws DataFileException {
 
         ArrayList<String> lines = new ArrayList<>();
@@ -210,4 +211,3 @@ public class AccountManager {
         storage.writeLines("accounts.txt", lines);
     }
 }
-

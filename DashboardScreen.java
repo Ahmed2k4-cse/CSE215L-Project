@@ -11,21 +11,21 @@ import javax.swing.JTextArea;
 
 public class DashboardScreen extends Screen {
 
-    private String username;
+    private final String username;
 
-    private TransactionManager transactions;
-    private BudgetManager budgets;
-    private SubscriptionManager subscriptions;
+    private final TransactionManager transactions;
+    private final BudgetManager budgets;
+    private final SubscriptionManager subscriptions;
 
-    private JLabel incomeLabel;
-    private JLabel expenseLabel;
-    private JLabel balanceLabel;
+    private final JLabel incomeLabel;
+    private final JLabel expenseLabel;
+    private final JLabel balanceLabel;
 
-    private JTextArea warningArea;
-    private JTextArea subscriptionArea;
+    private final JTextArea warningArea;
+    private final JTextArea subscriptionArea;
 
-    private PieChartPanel pieChart;
-    private BarChartPanel barChart;
+    private final PieChartPanel pieChart;
+    private final BarChartPanel barChart;
 
     public DashboardScreen(
             String username,
