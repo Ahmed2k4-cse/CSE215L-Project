@@ -4,7 +4,6 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Map;
 import javax.swing.BorderFactory;
-import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -17,8 +16,6 @@ public class DashboardScreen extends Screen {
     private TransactionManager transactions;
     private BudgetManager budgets;
     private SubscriptionManager subscriptions;
-
-    private Runnable onLogout;
 
     private JLabel incomeLabel;
     private JLabel expenseLabel;
@@ -34,8 +31,7 @@ public class DashboardScreen extends Screen {
             String username,
             TransactionManager transactions,
             BudgetManager budgets,
-            SubscriptionManager subscriptions,
-            Runnable onLogout) {
+            SubscriptionManager subscriptions) {
 
         super("Dashboard");
 
@@ -43,28 +39,13 @@ public class DashboardScreen extends Screen {
         this.transactions = transactions;
         this.budgets = budgets;
         this.subscriptions = subscriptions;
-        this.onLogout = onLogout;
 
         setLayout(new BorderLayout(10, 10));
 
-        // Top section: dashboard title and buttons
+        // Top section: dashboard title
         JPanel topPanel = new JPanel(new BorderLayout());
-
         JLabel titleLabel = new JLabel("Personal Finance Dashboard - " + username);
-
-        JButton refreshButton = new JButton("Refresh");
-        refreshButton.addActionListener(e -> refresh());
-
-        JButton logoutButton = new JButton("Log Out");
-        logoutButton.addActionListener(e -> onLogout.run());
-
-        JPanel buttonPanel = new JPanel();
-        buttonPanel.add(refreshButton);
-        buttonPanel.add(logoutButton);
-
         topPanel.add(titleLabel, BorderLayout.WEST);
-        topPanel.add(buttonPanel, BorderLayout.EAST);
-
         add(topPanel, BorderLayout.NORTH);
 
         // Summary section: income, expenses and balance

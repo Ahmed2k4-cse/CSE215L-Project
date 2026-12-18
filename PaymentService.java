@@ -1,7 +1,6 @@
 import java.time.LocalDate;
 
-// Turns a subscription bill into a real expense and moves the next due date forward.
-// The plan is only an upcoming commitment until it is paid, so the cost is never counted twice.
+// Records a subscription bill as an expense and marks it paid without moving its due date.
 public class PaymentService {
 
     private final TransactionManager transactions;
@@ -19,12 +18,14 @@ public class PaymentService {
     }
 
     // The expense is dated on the day of payment.
-    // The expense is created and stored first. Only if that works is the subscription renewed,
-    // so a failure never moves the due date without recording the payment.
+    // The expense is recorded first, then the subscription is marked paid.
     public Expense markAsPaid(Subscription subscription, String method, LocalDate paidOn)
             throws InvalidAmountException {
         if (subscription == null) {
             throw new IllegalArgumentException("Choose a subscription to pay.");
+        }
+        if (subscription.isPaid()) {
+            throw new IllegalArgumentException("This bill is already marked as paid.");
         }
         if (method == null || method.trim().isEmpty()) {
             throw new IllegalArgumentException("Payment method cannot be empty.");
@@ -35,12 +36,7 @@ public class PaymentService {
         Expense expense = new Expense(subscription.getUsername(), subscription.getPrice(), paidOn,
                 subscription.getCategory(), method.trim(), "Subscription: " + subscription.getName());
         transactions.addTransaction(expense);
-        try {
-            subscription.renew();
-        } catch (RuntimeException e) {
-            transactions.deleteTransaction(expense.getId());   // undo, so nothing is half done
-            throw e;
-        }
+        subscription.markPaid();
         return expense;
     }
 }

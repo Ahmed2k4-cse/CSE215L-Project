@@ -1,8 +1,12 @@
+import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
@@ -29,6 +33,7 @@ public class MainWindow extends JFrame {
     private LoginScreen loginScreen;
     private RegisterScreen registerScreen;
     private JTabbedPane tabs;
+    private JPanel dashboardPage;
     private DashboardScreen dashboardScreen;
     private BudgetScreen budgetScreen;
     private SubscriptionScreen subscriptionScreen;
@@ -135,16 +140,15 @@ public class MainWindow extends JFrame {
         }
 
         // Remove the previous set of screens, if there is one
-        if (tabs != null) {
-            mainPanel.remove(tabs);
+        if (dashboardPage != null) {
+            mainPanel.remove(dashboardPage);
         }
 
         dashboardScreen = new DashboardScreen(
                 currentUser.getUsername(),
                 transactionManager,
                 budgetManager,
-                subscriptionManager,
-                this::logout
+                subscriptionManager
         );
 
         transactionScreen = new TransactionScreen(
@@ -189,7 +193,18 @@ public class MainWindow extends JFrame {
             }
         });
 
-        mainPanel.add(tabs, "dashboard");
+        JPanel navigationBar = new JPanel(new BorderLayout());
+        navigationBar.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+        navigationBar.add(new JLabel("Personal Finance Tracker - "
+                + currentUser.getUsername()), BorderLayout.WEST);
+        JButton logoutButton = new JButton("Log Out");
+        logoutButton.addActionListener(e -> logout());
+        navigationBar.add(logoutButton, BorderLayout.EAST);
+
+        dashboardPage = new JPanel(new BorderLayout());
+        dashboardPage.add(navigationBar, BorderLayout.NORTH);
+        dashboardPage.add(tabs, BorderLayout.CENTER);
+        mainPanel.add(dashboardPage, "dashboard");
 
         cardLayout.show(mainPanel, "dashboard");
 
@@ -203,8 +218,9 @@ public class MainWindow extends JFrame {
         accountManager.logout();
 
         // Remove the old screens so the next user does not get the previous user's screens
-        if (tabs != null) {
-            mainPanel.remove(tabs);
+        if (dashboardPage != null) {
+            mainPanel.remove(dashboardPage);
+            dashboardPage = null;
             tabs = null;
             dashboardScreen = null;
             budgetScreen = null;

@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -25,6 +26,8 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 // Lets the user add, change, delete, filter and categorise their income and expenses.
+// The entry form is hidden until Add transaction is pressed or a table row is selected.
+// Category and Source / Payment method are dropdowns; Custom... turns one into a typeable field.
 public class TransactionScreen extends Screen {
 
     private static final String[] COLUMNS =
@@ -48,27 +51,32 @@ public class TransactionScreen extends Screen {
     // The entry form
     private final JComboBox<String> typeBox = new JComboBox<>(new String[]{INCOME, EXPENSE});
     private final JTextField amountField = new JTextField();
-    private final JTextField dateField = new JTextField();
-    private final JComboBox<String> categoryBox = new JComboBox<>();
+    private final JTextField dateField = new DateField(false);
+    private final ChoiceField categoryBox = new ChoiceField();
     private final JLabel detailLabel = new JLabel("Payment method");
-    private final JComboBox<String> detailBox = new JComboBox<>();
+    private final ChoiceField detailBox = new ChoiceField();
     private final JTextField noteField = new JTextField();
 
     // The filter row
-    private final JComboBox<String> filterCategory = new JComboBox<>();
-    private final JTextField fromField = new JTextField();
-    private final JTextField toField = new JTextField();
-    private final JTextField minField = new JTextField();
-    private final JTextField maxField = new JTextField();
-    private final JTextField textField = new JTextField();
-
-    // Adding and removing the user's own categories
-    private final JTextField myCategoryField = new JTextField(14);
+    private final ChoiceField filterCategory = new ChoiceField(false);
+    private final JTextField fromField = new DateField(true);
+    private final JTextField toField = new DateField(true);
+    private final JTextField minField = new NumberField();
+    private final JTextField maxField = new NumberField();
+    private final JButton clearFilterButton = new JButton("Clear filter");
 
     // The entries shown in the table, in the same order as its rows
     private List<Transaction> rows = new ArrayList<>();
     private Filter filter = null;
     private boolean loading = false;
+
+    // The form is hidden until the user adds an entry or selects one in the table
+    private final JPanel formPanel = new JPanel(new BorderLayout(0, 6));
+    private final JButton addSubmitButton = new JButton("Add");
+    private final JButton updateButton = new JButton("Update");
+    private final JButton deleteButton = new JButton("Delete");
+    private final JButton openButton = new JButton("Add transaction");
+    private boolean editing = false;
 
     // onDataChanged is called after every change so the program can save (it may be null)
     public TransactionScreen(String username, TransactionManager manager,
@@ -104,24 +112,20 @@ public class TransactionScreen extends Screen {
         top.add(summaryLabel, BorderLayout.WEST);
         top.add(countLabel, BorderLayout.EAST);
 
-        filterCategory.setEditable(true);
-        JPanel filterGrid = new JPanel(new GridLayout(2, 6, 8, 4));
+        JPanel filterGrid = new JPanel(new GridLayout(2, 5, 8, 4));
         filterGrid.add(new JLabel("Category"));
-        filterGrid.add(new JLabel("From (yyyy-mm-dd)"));
-        filterGrid.add(new JLabel("To (yyyy-mm-dd)"));
+        filterGrid.add(new JLabel("From (click to pick)"));
+        filterGrid.add(new JLabel("To (click to pick)"));
         filterGrid.add(new JLabel("Min amount"));
         filterGrid.add(new JLabel("Max amount"));
-        filterGrid.add(new JLabel("Text"));
         filterGrid.add(filterCategory);
         filterGrid.add(fromField);
         filterGrid.add(toField);
         filterGrid.add(minField);
         filterGrid.add(maxField);
-        filterGrid.add(textField);
 
         JButton applyButton = new JButton("Apply filter");
         applyButton.addActionListener(e -> onFilter());
-        JButton clearFilterButton = new JButton("Clear filter");
         clearFilterButton.addActionListener(e -> onClearFilter());
         JPanel filterButtons = new JPanel(new FlowLayout(FlowLayout.LEFT));
         filterButtons.add(applyButton);
@@ -137,9 +141,7 @@ public class TransactionScreen extends Screen {
         north.add(filterPanel, BorderLayout.CENTER);
         add(north, BorderLayout.NORTH);
 
-        // ----- bottom: the entry form, its buttons and the category tools -----
-        categoryBox.setEditable(true);
-        detailBox.setEditable(true);
+        // ----- bottom: the entry form and its buttons -----
         typeBox.addActionListener(e -> {
             if (!loading) {
                 onTypeChanged();
@@ -149,7 +151,7 @@ public class TransactionScreen extends Screen {
         JPanel form = new JPanel(new GridLayout(2, 6, 8, 4));
         form.add(new JLabel("Type"));
         form.add(new JLabel("Amount"));
-        form.add(new JLabel("Date (yyyy-mm-dd)"));
+        form.add(new JLabel("Date (click to pick)"));
         form.add(new JLabel("Category"));
         form.add(detailLabel);
         form.add(new JLabel("Note"));
@@ -160,48 +162,42 @@ public class TransactionScreen extends Screen {
         form.add(detailBox);
         form.add(noteField);
 
-        JButton addButton = new JButton("Add");
-        addButton.addActionListener(e -> onAdd());
-        JButton updateButton = new JButton("Update selected");
+        openButton.addActionListener(e -> onNew());
+        addSubmitButton.addActionListener(e -> onAdd());
         updateButton.addActionListener(e -> onEdit());
-        JButton deleteButton = new JButton("Delete selected");
         deleteButton.addActionListener(e -> onDelete());
-        JButton clearButton = new JButton("Clear form");
-        clearButton.addActionListener(e -> onClear());
+        JButton cancelButton = new JButton("Cancel");
+        cancelButton.addActionListener(e -> closeForm());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        buttons.add(addButton);
+        buttons.add(addSubmitButton);
         buttons.add(updateButton);
         buttons.add(deleteButton);
-        buttons.add(clearButton);
+        buttons.add(cancelButton);
 
-        JButton addCategoryButton = new JButton("Add category");
-        addCategoryButton.addActionListener(e -> onAddCategory());
-        JButton removeCategoryButton = new JButton("Remove category");
-        removeCategoryButton.addActionListener(e -> onRemoveCategory());
-        JPanel categoryTools = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        categoryTools.add(new JLabel("My categories (for the chosen type):"));
-        categoryTools.add(myCategoryField);
-        categoryTools.add(addCategoryButton);
-        categoryTools.add(removeCategoryButton);
+        formPanel.add(form, BorderLayout.CENTER);
+        formPanel.add(buttons, BorderLayout.SOUTH);
+        formPanel.setVisible(false);
 
-        JPanel buttonRows = new JPanel(new GridLayout(2, 1));
-        buttonRows.add(buttons);
-        buttonRows.add(categoryTools);
+        // Only the Add transaction button shows until the form is needed
+        JPanel openRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        openRow.add(openButton);
 
         JPanel bottom = new JPanel(new BorderLayout(0, 6));
-        bottom.add(form, BorderLayout.CENTER);
-        bottom.add(buttonRows, BorderLayout.SOUTH);
+        bottom.add(openRow, BorderLayout.NORTH);
+        bottom.add(formPanel, BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
 
         typeBox.setSelectedItem(EXPENSE);
         refresh();
-        onClear();
+        closeForm();
     }
 
     // ---------- showing the data ----------
 
     @Override
     public void refresh() {
+        // While editing, the same entry stays selected after the table is rebuilt
+        Transaction editedEntry = editing ? selected() : null;
         loading = true;
         try {
             YearMonth month = YearMonth.now();
@@ -225,66 +221,65 @@ public class TransactionScreen extends Screen {
                         detailOf(t),
                         t.getNote() == null ? "" : t.getNote()});
             }
+            clearFilterButton.setVisible(filter != null);   // only shown while a filter is applied
             countLabel.setText("Showing " + rows.size() + " of " + all.size() + " entries"
                     + (filter == null ? "" : " (filtered)"));
+
+            if (editedEntry != null) {
+                for (int i = 0; i < rows.size(); i++) {
+                    if (rows.get(i).getId().equals(editedEntry.getId())) {
+                        table.setRowSelectionInterval(i, i);
+                    }
+                }
+            }
 
             reloadFormLists();
             reloadFilterCategories();
         } finally {
             loading = false;
         }
+        // The entry being edited is gone (deleted or filtered out): close the form
+        if (editing && table.getSelectedRow() < 0) {
+            closeForm();
+        }
     }
 
-    // The category and detail lists follow the chosen type, keeping what is typed
+    // The category and detail lists follow the chosen type. What is chosen or typed stays.
     private void reloadFormLists() {
-        boolean wasLoading = loading;
-        loading = true;
-        try {
-            Object typed = categoryBox.getEditor().getItem();
-            categoryBox.removeAllItems();
-            for (String c : categories.getCategories(username, isExpense())) {
-                categoryBox.addItem(c);
+        categoryBox.setOptions(categories.getCategories(username, isExpense()));
+        detailLabel.setText(isExpense() ? "Payment method" : "Source");
+        // The standard choices, then every source / payment method this user has typed before
+        List<String> details = new ArrayList<>(Arrays.asList(isExpense() ? PAYMENT_METHODS : INCOME_SOURCES));
+        for (Transaction t : manager.getByUser(username)) {
+            if (isExpense() == (t instanceof Expense)) {
+                details.add(detailOf(t));
             }
-            categoryBox.setSelectedItem(typed == null ? "" : typed);
+        }
+        detailBox.setOptions(details);
+    }
 
-            detailLabel.setText(isExpense() ? "Payment method" : "Source");
-            Object typedDetail = detailBox.getEditor().getItem();
-            detailBox.removeAllItems();
-            for (String s : isExpense() ? PAYMENT_METHODS : INCOME_SOURCES) {
-                detailBox.addItem(s);
-            }
-            detailBox.setSelectedItem(typedDetail == null ? "" : typedDetail);
-        } finally {
-            loading = wasLoading;
+    // A category typed with Custom... joins the saved list of categories for this type
+    private void rememberCustomCategory() {
+        if (categoryBox.isCustom()) {
+            categories.addCategory(username, categoryBox.getValue(), isExpense());
         }
     }
 
     // The filter offers the income and the expense categories together
     private void reloadFilterCategories() {
-        boolean wasLoading = loading;
-        loading = true;
-        try {
-            Object typed = filterCategory.getEditor().getItem();
-            List<String> all = new ArrayList<>();
-            for (boolean expense : new boolean[]{true, false}) {
-                for (String c : categories.getCategories(username, expense)) {
-                    boolean known = false;
-                    for (String existing : all) {
-                        known = known || existing.equalsIgnoreCase(c);
-                    }
-                    if (!known) {
-                        all.add(c);
-                    }
+        List<String> all = new ArrayList<>();
+        for (boolean expense : new boolean[]{true, false}) {
+            for (String c : categories.getCategories(username, expense)) {
+                boolean known = false;
+                for (String existing : all) {
+                    known = known || existing.equalsIgnoreCase(c);
+                }
+                if (!known) {
+                    all.add(c);
                 }
             }
-            filterCategory.removeAllItems();
-            for (String c : all) {
-                filterCategory.addItem(c);
-            }
-            filterCategory.setSelectedItem(typed == null ? "" : typed);
-        } finally {
-            loading = wasLoading;
         }
+        filterCategory.setOptions(all);
     }
 
     private static String detailOf(Transaction t) {
@@ -308,8 +303,12 @@ public class TransactionScreen extends Screen {
     private void fillFormFromSelection() {
         Transaction t = selected();
         if (t == null) {
+            if (editing) {
+                closeForm();
+            }
             return;
         }
+        boolean adding = formPanel.isVisible() && !editing;
         loading = true;
         try {
             typeBox.setSelectedItem(t instanceof Income ? INCOME : EXPENSE);
@@ -319,9 +318,11 @@ public class TransactionScreen extends Screen {
         reloadFormLists();
         amountField.setText(String.valueOf(t.getAmount()));
         dateField.setText(t.getDate().toString());
-        categoryBox.setSelectedItem(t.getCategory());
-        detailBox.setSelectedItem(detailOf(t));
+        categoryBox.setValue(t.getCategory());
+        detailBox.setValue(detailOf(t));
         noteField.setText(t.getNote() == null ? "" : t.getNote());
+        editing = !adding;
+        showForm();
     }
 
     private Transaction selected() {
@@ -338,8 +339,9 @@ public class TransactionScreen extends Screen {
         try {
             Transaction t = buildFromForm();
             manager.addTransaction(t);
+            rememberCustomCategory();
             changed();
-            onClear();
+            closeForm();
         } catch (InvalidAmountException | IllegalArgumentException e) {
             showError(e.getMessage());
         }
@@ -356,8 +358,9 @@ public class TransactionScreen extends Screen {
             Transaction t = buildFromForm();
             t.setId(old.getId());
             manager.updateTransaction(t);
+            rememberCustomCategory();
             changed();
-            onClear();
+            closeForm();
         } catch (InvalidAmountException | IllegalArgumentException e) {
             showError(e.getMessage());
         }
@@ -375,15 +378,44 @@ public class TransactionScreen extends Screen {
         }
         manager.deleteTransaction(t.getId());
         changed();
-        onClear();
+        closeForm();
     }
 
-    void onClear() {
+    // The Add transaction button: shows an empty form for a new entry
+    void onNew() {
+        editing = false;
         table.clearSelection();
+        resetFields();
+        showForm();
+    }
+
+    // Empties the form, hides it and unselects the table row
+    void closeForm() {
+        editing = false;
+        table.clearSelection();
+        resetFields();
+        formPanel.setVisible(false);
+        openButton.setVisible(true);
+        revalidate();
+        repaint();
+    }
+
+    // Shows the form: Add for a new entry, Update and Delete for a selected one
+    private void showForm() {
+        openButton.setVisible(false);
+        addSubmitButton.setVisible(!editing);
+        updateButton.setVisible(editing);
+        deleteButton.setVisible(editing);
+        formPanel.setVisible(true);
+        revalidate();
+        repaint();
+    }
+
+    private void resetFields() {
         amountField.setText("");
         dateField.setText(LocalDate.now().toString());
-        categoryBox.setSelectedItem("");
-        detailBox.setSelectedItem("");
+        categoryBox.clear();
+        detailBox.clear();
         noteField.setText("");
     }
 
@@ -391,11 +423,11 @@ public class TransactionScreen extends Screen {
     private Transaction buildFromForm() throws InvalidAmountException {
         double amount = parseAmount(amountField.getText(), "amount");
         LocalDate date = parseDate(dateField.getText(), "date");
-        String category = comboText(categoryBox);
+        String category = categoryBox.getValue();
         if (category.isEmpty()) {
             throw new IllegalArgumentException("Choose or type a category.");
         }
-        String detail = comboText(detailBox);
+        String detail = detailBox.getValue();
         String note = noteField.getText().trim();
         if (isExpense()) {
             return new Expense(username, amount, date, category, detail, note);
@@ -408,7 +440,7 @@ public class TransactionScreen extends Screen {
     // Shows only the entries that match every field that is filled in
     void onFilter() {
         try {
-            String category = comboText(filterCategory);
+            String category = filterCategory.getValue();
             LocalDate from = blank(fromField) ? null : parseDate(fromField.getText(), "start date");
             LocalDate to = blank(toField) ? null : parseDate(toField.getText(), "end date");
             Double min = blank(minField) ? null : parseAmountOrZero(minField.getText(), "minimum amount");
@@ -419,7 +451,11 @@ public class TransactionScreen extends Screen {
             if (min != null && max != null && min > max) {
                 throw new IllegalArgumentException("The minimum amount is above the maximum amount.");
             }
-            filter = new Filter(category, from, to, min, max, textField.getText().trim());
+            if (category.isEmpty() && from == null && to == null && min == null && max == null) {
+                filter = null;   // nothing filled in: show everything
+            } else {
+                filter = new Filter(category, from, to, min, max);
+            }
             refresh();
         } catch (IllegalArgumentException e) {
             showError(e.getMessage());
@@ -427,55 +463,16 @@ public class TransactionScreen extends Screen {
     }
 
     void onClearFilter() {
-        filterCategory.setSelectedItem("");
+        filterCategory.clear();
         fromField.setText("");
         toField.setText("");
         minField.setText("");
         maxField.setText("");
-        textField.setText("");
         filter = null;
         refresh();
     }
 
-    // ---------- the user's own categories ----------
-
-    void onAddCategory() {
-        String name = myCategoryField.getText().trim();
-        if (name.isEmpty()) {
-            showError("Type a category name first.");
-            return;
-        }
-        if (!categories.addCategory(username, name, isExpense())) {
-            showError("The category \"" + name + "\" already exists for "
-                    + (isExpense() ? "expenses" : "income") + ".");
-            return;
-        }
-        changed();
-        categoryBox.setSelectedItem(name);
-        myCategoryField.setText("");
-    }
-
-    void onRemoveCategory() {
-        String name = myCategoryField.getText().trim();
-        if (name.isEmpty()) {
-            showError("Type the name of the category to remove.");
-            return;
-        }
-        if (!categories.removeCategory(username, name, isExpense())) {
-            showError("\"" + name + "\" is not one of your own "
-                    + (isExpense() ? "expense" : "income") + " categories. Default categories cannot be removed.");
-            return;
-        }
-        changed();
-        myCategoryField.setText("");
-    }
-
     // ---------- helpers ----------
-
-    private static String comboText(JComboBox<String> box) {
-        Object item = box.getEditor().getItem();
-        return item == null ? "" : item.toString().trim();
-    }
 
     private static boolean blank(JTextField field) {
         return field.getText().trim().isEmpty();
@@ -549,15 +546,13 @@ public class TransactionScreen extends Screen {
         private final LocalDate to;
         private final Double min;
         private final Double max;
-        private final String text;
 
-        Filter(String category, LocalDate from, LocalDate to, Double min, Double max, String text) {
+        Filter(String category, LocalDate from, LocalDate to, Double min, Double max) {
             this.category = category;
             this.from = from;
             this.to = to;
             this.min = min;
             this.max = max;
-            this.text = text;
         }
 
         List<Transaction> apply() {
@@ -572,9 +567,6 @@ public class TransactionScreen extends Screen {
             if (min != null || max != null) {
                 result = keepCommon(result, manager.searchByAmount(username,
                         min == null ? 0 : min, max == null ? Double.MAX_VALUE : max));
-            }
-            if (!text.isEmpty()) {
-                result = keepCommon(result, manager.searchByText(username, text));
             }
             return result;
         }

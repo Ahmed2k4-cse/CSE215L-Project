@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -35,13 +34,19 @@ public class BudgetScreen extends Screen {
 
     private final DefaultTableModel model;
     private final JTable table;
-    private final JComboBox<String> categoryBox = new JComboBox<>();
+    private final ChoiceField categoryBox = new ChoiceField();
     private final JTextField limitField = new JTextField();
     private final JLabel monthLabel = new JLabel(" ");
 
     // The budgets shown in the table, in the same order as its rows
     private List<Budget> rows = new ArrayList<>();
     private boolean loading = false;
+    private final JPanel formPanel = new JPanel(new BorderLayout(0, 6));
+    private final JButton openButton = new JButton("Add budget");
+    private final JButton submitButton = new JButton("Add");
+    private final JButton removeButton = new JButton("Delete");
+    private final JButton cancelButton = new JButton("Cancel");
+    private boolean editing = false;
 
     // onDataChanged is called after every change so the program can save (it may be null)
     public BudgetScreen(String username, BudgetManager budgets, TransactionManager transactions,
@@ -81,29 +86,30 @@ public class BudgetScreen extends Screen {
         JPanel form = new JPanel(new GridLayout(2, 2, 8, 4));
         form.add(new JLabel("Category"));
         form.add(new JLabel("Monthly limit"));
-        categoryBox.setEditable(true);
         form.add(categoryBox);
         form.add(limitField);
 
-        JButton setButton = new JButton("Set budget");
-        setButton.addActionListener(e -> onSet());
-        JButton removeButton = new JButton("Remove selected");
+        openButton.addActionListener(e -> onNew());
+        submitButton.addActionListener(e -> onSet());
         removeButton.addActionListener(e -> onRemove());
-        JButton clearButton = new JButton("Clear form");
-        clearButton.addActionListener(e -> onClear());
-
+        cancelButton.addActionListener(e -> closeForm());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        buttons.add(setButton);
+        buttons.add(submitButton);
         buttons.add(removeButton);
-        buttons.add(clearButton);
+        buttons.add(cancelButton);
+        formPanel.add(form, BorderLayout.CENTER);
+        formPanel.add(buttons, BorderLayout.SOUTH);
+        formPanel.setVisible(false);
 
+        JPanel openRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        openRow.add(openButton);
         JPanel bottom = new JPanel(new BorderLayout(0, 6));
-        bottom.add(form, BorderLayout.CENTER);
-        bottom.add(buttons, BorderLayout.SOUTH);
+        bottom.add(openRow, BorderLayout.NORTH);
+        bottom.add(formPanel, BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
 
         refresh();
-        onClear();
+        closeForm();
     }
 
     // ---------- showing the data ----------
@@ -133,13 +139,8 @@ public class BudgetScreen extends Screen {
             monthLabel.setText("Spending for " + month + "  (warning at "
                     + (int) budgets.getWarningPercent() + "%)");
 
-            // The category list follows the expense categories, keeping what is typed
-            Object typed = categoryBox.getEditor().getItem();
-            categoryBox.removeAllItems();
-            for (String c : categories.getCategories(username, true)) {
-                categoryBox.addItem(c);
-            }
-            categoryBox.setSelectedItem(typed == null ? "" : typed);
+            // The category list follows the expense categories, keeping what is chosen or typed
+            categoryBox.setOptions(categories.getCategories(username, true));
         } finally {
             loading = false;
         }
@@ -174,10 +175,16 @@ public class BudgetScreen extends Screen {
     private void fillFormFromSelection() {
         Budget b = selected();
         if (b == null) {
+            if (editing) {
+                closeForm();
+            }
             return;
         }
-        categoryBox.setSelectedItem(b.getCategory());
+        boolean adding = formPanel.isVisible() && !editing;
+        categoryBox.setValue(b.getCategory());
         limitField.setText(String.valueOf(b.getLimit()));
+        editing = !adding;
+        showForm();
     }
 
     private Budget selected() {
@@ -192,10 +199,14 @@ public class BudgetScreen extends Screen {
 
     // Adds a new budget, or changes the limit when this category already has one
     void onSet() {
-        Object cat = categoryBox.getEditor().getItem();
-        String category = cat == null ? "" : cat.toString().trim();
+        Budget selectedBudget = editing ? selected() : null;
+        if (editing && selectedBudget == null) {
+            showError("Select a budget in the table first.");
+            return;
+        }
+        String category = categoryBox.getValue();
         if (category.isEmpty()) {
-            showError("Choose or type a category.");
+            showError("Choose a category, or pick Custom... and type one.");
             return;
         }
         double limit;
@@ -206,10 +217,22 @@ public class BudgetScreen extends Screen {
             return;
         }
         try {
+            boolean categoryChanged = selectedBudget != null
+                    && !selectedBudget.getCategory().equalsIgnoreCase(category);
+            if (categoryChanged && hasBudget(category)) {
+                showError("A budget for this category already exists.");
+                return;
+            }
             boolean existed = hasBudget(category);
             budgets.setBudget(username, category, limit);
+            if (categoryChanged) {
+                budgets.removeBudget(username, selectedBudget.getCategory());
+            }
+            if (categoryBox.isCustom()) {
+                categories.addCategory(username, category, true);   // joins the list of categories
+            }
             changed();
-            onClear();
+            closeForm();
             showMessage((existed ? "Updated the budget for " : "Set a budget for ") + category + ".");
         } catch (InvalidAmountException | IllegalArgumentException e) {
             showError(e.getMessage());
@@ -227,13 +250,44 @@ public class BudgetScreen extends Screen {
         }
         budgets.removeBudget(username, b.getCategory());
         changed();
-        onClear();
+        closeForm();
+    }
+
+    void onNew() {
+        editing = false;
+        table.clearSelection();
+        resetFields();
+        showForm();
     }
 
     void onClear() {
+        closeForm();
+    }
+
+    void closeForm() {
+        editing = false;
         table.clearSelection();
-        categoryBox.setSelectedItem("");
+        resetFields();
+        formPanel.setVisible(false);
+        openButton.setVisible(true);
+        revalidate();
+        repaint();
+    }
+
+    private void resetFields() {
+        categoryBox.clear();
         limitField.setText("");
+    }
+
+    private void showForm() {
+        openButton.setVisible(false);
+        submitButton.setText(editing ? "Update" : "Add");
+        submitButton.setVisible(true);
+        removeButton.setVisible(editing);
+        cancelButton.setVisible(true);
+        formPanel.setVisible(true);
+        revalidate();
+        repaint();
     }
 
     // ---------- helpers ----------
