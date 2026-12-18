@@ -3,9 +3,9 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.time.format.DateTimeParseException;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -78,7 +78,7 @@ public class TransactionScreen extends Screen {
     private final JButton openButton = new JButton("Add transaction");
     private boolean editing = false;
 
-    // onDataChanged is called after every change so the program can save (it may be null)
+    // Run this callback after a successful change so the app can save.
     public TransactionScreen(String username, TransactionManager manager,
                              CategoryManager categories, Runnable onDataChanged) {
         super("Transactions");
@@ -533,7 +533,7 @@ public class TransactionScreen extends Screen {
         }
     }
 
-    // This can be replaced in a test, so no popup window is needed
+    // Overridable so screen tests can avoid opening a dialog.
     protected boolean confirm(String message) {
         return JOptionPane.showConfirmDialog(this, message, getTitle(),
                 JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;

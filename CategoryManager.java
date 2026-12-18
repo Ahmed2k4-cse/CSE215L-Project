@@ -4,9 +4,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+// Manages default categories and categories added by users.
 public class CategoryManager {
-    private Map<String, List<String>> personalIncome;
-    private Map<String, List<String>> personalExpense;
+    private final Map<String, List<String>> personalIncome;
+    private final Map<String, List<String>> personalExpense;
 
     private final List<String> defaultIncome = Arrays.asList(
             "Salary", "Business", "Investment", "Gift");

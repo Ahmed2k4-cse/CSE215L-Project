@@ -14,23 +14,23 @@ import javax.swing.SwingUtilities;
 
 public class MainWindow extends JFrame {
 
-    private CardLayout cardLayout;
-    private JPanel mainPanel;
+    private final CardLayout cardLayout;
+    private final JPanel mainPanel;
 
-    private FileStorage fileStorage;
+    private final FileStorage fileStorage;
 
-    private AccountManager accountManager;
+    private final AccountManager accountManager;
 
-    private TransactionManager transactionManager;
-    private CategoryManager categoryManager;
-    private TransactionStorage transactionStorage;
-    private ReportManager reportManager;
+    private final TransactionManager transactionManager;
+    private final CategoryManager categoryManager;
+    private final TransactionStorage transactionStorage;
+    private final ReportManager reportManager;
 
-    private BudgetManager budgetManager;
-    private SubscriptionManager subscriptionManager;
-    private BudgetStorage budgetStorage;
+    private final BudgetManager budgetManager;
+    private final SubscriptionManager subscriptionManager;
+    private final BudgetStorage budgetStorage;
 
-    private LoginScreen loginScreen;
+    private final LoginScreen loginScreen;
     private RegisterScreen registerScreen;
     private JTabbedPane tabs;
     private JPanel dashboardPage;
@@ -53,7 +53,7 @@ public class MainWindow extends JFrame {
         // Create account manager
         accountManager = new AccountManager(fileStorage);
 
-        // Create Person 1 managers and storage
+        // Set up transaction and report services.
         transactionManager = new TransactionManager();
         categoryManager = new CategoryManager();
         transactionStorage = new TransactionStorage(fileStorage);
@@ -65,7 +65,7 @@ public class MainWindow extends JFrame {
 
         transactionStorage.loadCategories(categoryManager);
 
-        // Create Person 3 managers and storage
+        // Set up budget and subscription services.
         budgetManager = new BudgetManager();
         subscriptionManager = new SubscriptionManager();
         budgetStorage = new BudgetStorage(fileStorage);
@@ -241,7 +241,7 @@ public class MainWindow extends JFrame {
         // Each part is saved on its own, so one failure does not stop the others
         StringBuilder problems = new StringBuilder();
 
-        // Save Person 1 information
+        // Save transactions and categories.
         try {
             transactionStorage.saveTransactions(
                     transactionManager.getAll());
@@ -255,7 +255,7 @@ public class MainWindow extends JFrame {
             problems.append("Categories: ").append(e.getMessage()).append("\n");
         }
 
-        // Save Person 3 information
+        // Save budgets and subscriptions.
         try {
             budgetStorage.saveBudgets(budgetManager.getAll());
         } catch (DataFileException e) {
